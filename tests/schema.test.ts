@@ -16,6 +16,7 @@ vi.mock("@google/genai", () => {
 
   return {
     GoogleGenAI,
+    ThinkingLevel: { LOW: "LOW" },
     Type: {
       OBJECT: "OBJECT",
       ARRAY: "ARRAY",
@@ -26,6 +27,7 @@ vi.mock("@google/genai", () => {
 });
 
 import {
+  AUDIT_MODEL,
   AUDIT_SYSTEM_PROMPT,
   auditResponseSchema,
   buildUserContent,
@@ -97,7 +99,7 @@ describe("auditResponseSchema", () => {
 });
 
 describe("callGeminiForAudit", () => {
-  it("calls gemini-2.5-flash with temperature 0, JSON mode and the schema", async () => {
+  it("calls the configured Gemini model with temperature 0, JSON mode and the schema", async () => {
     generateContent.mockResolvedValue({
       text: JSON.stringify({ items: [], prioritized_questions: [] }),
     });
@@ -115,14 +117,47 @@ describe("callGeminiForAudit", () => {
       contents: string;
       config: Record<string, unknown>;
     };
-    expect(call.model).toBe("gemini-2.5-flash");
+    expect(call.model).toBe(AUDIT_MODEL);
+    if (!process.env.GEMINI_MODEL) {
+      expect(AUDIT_MODEL).toBe("gemini-3.5-flash");
+    }
     expect(call.contents).toContain("<client_request>\nBuild a website.\n</client_request>");
     expect(call.config.temperature).toBe(0);
     expect(call.config.candidateCount).toBe(1);
     expect(call.config.responseMimeType).toBe("application/json");
     expect(call.config.responseSchema).toBe(auditResponseSchema);
     expect(call.config.systemInstruction).toBe(AUDIT_SYSTEM_PROMPT);
-    expect(call.config.thinkingConfig).toEqual({ thinkingBudget: 0 });
+    expect(call.config.thinkingConfig).toEqual(
+      AUDIT_MODEL.startsWith("gemini-2.5")
+        ? { thinkingBudget: 0 }
+        : { thinkingLevel: "LOW" },
+    );
+  });
+
+  it("retries transient upstream errors", async () => {
+    const busy = Object.assign(new Error("high demand"), { status: 503 });
+    generateContent
+      .mockRejectedValueOnce(busy)
+      .mockResolvedValueOnce({
+        text: JSON.stringify({ items: [], prioritized_questions: [] }),
+      });
+
+    const draft = await callGeminiForAudit("Build a website.", "key");
+
+    expect(draft).toEqual({ items: [], prioritized_questions: [] });
+    expect(generateContent).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not retry a non-transient upstream error", async () => {
+    const notFound = Object.assign(new Error("model not found"), {
+      status: 404,
+    });
+    generateContent.mockRejectedValue(notFound);
+
+    await expect(callGeminiForAudit("Build a website.", "key")).rejects.toThrow(
+      "model not found",
+    );
+    expect(generateContent).toHaveBeenCalledTimes(1);
   });
 
   it("rejects an empty model response", async () => {

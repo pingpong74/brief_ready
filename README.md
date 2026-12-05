@@ -8,7 +8,7 @@ from the client's own words, and anything unresolved is marked
 ## How it works: the two-stage epistemic filter
 
 1. **Stage 1 — Schema-constrained extraction (Gemini).** A single stateless call
-   to `gemini-2.5-flash` at `temperature: 0` classifies the request across six
+   to `gemini-3.5-flash` at `temperature: 0` classifies the request across six
    dimensions (`deliverables`, `features`, `timeline`, `content_ownership`,
    `constraints_budget`, `definition_of_done`) and returns strict JSON. The model
    is an extractor, not a writer.
@@ -107,8 +107,13 @@ curl -X POST http://localhost:3000/api/audit \
 | --- | --- |
 | `npm run dev` | Vite dev server + local API on port 3000 |
 | `npm run typecheck` | Strict TypeScript check (no emit) |
-| `npm test` | Guardrail and handler tests |
+| `npm test` | Guardrail and handler tests (live tests skip without a key) |
+| `npm run test:live` | Real Gemini integration tests using `.env` |
 | `npm run build` | Typecheck (the frontend build is added in Phase 2) |
+
+The live suite reads `GEMINI_API_KEY` from `.env` and calls the real API through
+the same handler. It defaults to `gemini-3.5-flash`; set `GEMINI_MODEL` to use a
+different model that your key can access.
 
 ## Privacy
 
@@ -120,7 +125,7 @@ database. No login or user account is required.
 
 - **Frontend:** React 19, TypeScript, Vite, Tailwind CSS (added in Phase 2).
 - **Backend:** Vercel serverless function, strict TypeScript.
-- **AI:** Google Gemini `gemini-2.5-flash` via the official `@google/genai` SDK,
+- **AI:** Google Gemini `gemini-3.5-flash` (override with `GEMINI_MODEL`) via the official `@google/genai` SDK,
   using structured output (`responseSchema`) and deterministic quote checks.
 - **AI assistance:** Code and documentation were built with AI assistance, then
   reviewed and tested by the developer.

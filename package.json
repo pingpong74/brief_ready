@@ -9,7 +9,8 @@
     "build": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:live": "node --env-file=.env ./node_modules/vitest/vitest.mjs run tests/live.test.ts"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
