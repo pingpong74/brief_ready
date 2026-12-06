@@ -34,6 +34,123 @@ export const TO_BE_CONFIRMED = "To be confirmed";
 export const UNVERIFIED_QUOTE_NOTE =
   "Quote could not be verified verbatim in original text.";
 
+type VagueTopic = "style" | "scope" | "budget" | "timeline" | "quality";
+
+interface VagueTermRule {
+  /** Stable key used to deduplicate alternative spellings. */
+  canonical: string;
+  pattern: RegExp;
+  dimension: ProjectDimension;
+  topic: VagueTopic;
+}
+
+export interface DetectedVagueTerm {
+  canonical: string;
+  /** The phrase exactly as it appeared in the request. */
+  text: string;
+  dimension: ProjectDimension;
+  topic: VagueTopic;
+  index: number;
+}
+
+function vaguePattern(...alternatives: string[]): RegExp {
+  return new RegExp(`\\b(?:${alternatives.join("|")})\\b`, "i");
+}
+
+/**
+ * Subjective qualifiers that cannot be verified as requirements. Detection is
+ * deterministic, so a clarifying question is raised even when the model accepts
+ * the word as confirmed. Consumers still decide how to phrase the question.
+ */
+const VAGUE_TERM_RULES: readonly VagueTermRule[] = [
+  // Visual and tone language that must be pinned down before design work.
+  { canonical: "modern", pattern: vaguePattern("modern", "contemporary"), dimension: "deliverables", topic: "style" },
+  { canonical: "sleek", pattern: vaguePattern("sleek"), dimension: "deliverables", topic: "style" },
+  { canonical: "clean", pattern: vaguePattern("clean"), dimension: "deliverables", topic: "style" },
+  { canonical: "minimal", pattern: vaguePattern("minimal", "minimalist"), dimension: "deliverables", topic: "style" },
+  { canonical: "simple", pattern: vaguePattern("simple", "simplistic"), dimension: "deliverables", topic: "style" },
+  { canonical: "professional", pattern: vaguePattern("professional"), dimension: "deliverables", topic: "style" },
+  { canonical: "polished", pattern: vaguePattern("polished"), dimension: "deliverables", topic: "style" },
+  { canonical: "premium", pattern: vaguePattern("premium"), dimension: "deliverables", topic: "style" },
+  { canonical: "high-end", pattern: vaguePattern("high[- ]end"), dimension: "deliverables", topic: "style" },
+  { canonical: "elegant", pattern: vaguePattern("elegant"), dimension: "deliverables", topic: "style" },
+  { canonical: "stylish", pattern: vaguePattern("stylish"), dimension: "deliverables", topic: "style" },
+  { canonical: "beautiful", pattern: vaguePattern("beautiful", "gorgeous", "good-looking"), dimension: "deliverables", topic: "style" },
+  { canonical: "stunning", pattern: vaguePattern("stunning"), dimension: "deliverables", topic: "style" },
+  { canonical: "attractive", pattern: vaguePattern("attractive", "eye[- ]catching"), dimension: "deliverables", topic: "style" },
+  { canonical: "creative", pattern: vaguePattern("creative"), dimension: "deliverables", topic: "style" },
+  { canonical: "unique", pattern: vaguePattern("unique"), dimension: "deliverables", topic: "style" },
+  { canonical: "trendy", pattern: vaguePattern("trendy"), dimension: "deliverables", topic: "style" },
+  { canonical: "cutting-edge", pattern: vaguePattern("cutting[- ]edge", "futuristic", "next[- ]generation"), dimension: "deliverables", topic: "style" },
+  { canonical: "bold", pattern: vaguePattern("bold"), dimension: "deliverables", topic: "style" },
+  { canonical: "vibrant", pattern: vaguePattern("vibrant"), dimension: "deliverables", topic: "style" },
+  { canonical: "luxurious", pattern: vaguePattern("luxurious", "classy"), dimension: "deliverables", topic: "style" },
+  { canonical: "playful", pattern: vaguePattern("playful"), dimension: "deliverables", topic: "style" },
+  { canonical: "sophisticated", pattern: vaguePattern("sophisticated", "refined"), dimension: "deliverables", topic: "style" },
+  { canonical: "seamless", pattern: vaguePattern("seamless", "intuitive", "user[- ]friendly", "easy to use"), dimension: "deliverables", topic: "style" },
+  { canonical: "world-class", pattern: vaguePattern("world[- ]class", "best[- ]in[- ]class", "state[- ]of[- ]the[- ]art"), dimension: "deliverables", topic: "style" },
+
+  // Undefined breadth of the build.
+  { canonical: "comprehensive", pattern: vaguePattern("comprehensive", "full[- ]featured", "feature[- ]rich", "extensive"), dimension: "features", topic: "scope" },
+  { canonical: "advanced", pattern: vaguePattern("advanced", "enterprise[- ]grade", "production[- ]ready"), dimension: "features", topic: "scope" },
+
+  // Price language that only becomes actionable as a number.
+  { canonical: "affordable", pattern: vaguePattern("affordable"), dimension: "constraints_budget", topic: "budget" },
+  { canonical: "cheap", pattern: vaguePattern("cheap"), dimension: "constraints_budget", topic: "budget" },
+  { canonical: "low-cost", pattern: vaguePattern("low[- ]cost", "cost[- ]effective", "economical"), dimension: "constraints_budget", topic: "budget" },
+  { canonical: "budget-friendly", pattern: vaguePattern("budget[- ]friendly"), dimension: "constraints_budget", topic: "budget" },
+  { canonical: "reasonable-price", pattern: vaguePattern("reasonable (?:price|rate|budget)"), dimension: "constraints_budget", topic: "budget" },
+  { canonical: "competitive-price", pattern: vaguePattern("competitive (?:price|rate|budget)"), dimension: "constraints_budget", topic: "budget" },
+  { canonical: "tight-budget", pattern: vaguePattern("tight budget", "limited budget", "flexible budget", "not too expensive"), dimension: "constraints_budget", topic: "budget" },
+
+  // Urgency is not a date.
+  { canonical: "asap", pattern: vaguePattern("asap", "as soon as possible"), dimension: "timeline", topic: "timeline" },
+  { canonical: "soon", pattern: vaguePattern("soon"), dimension: "timeline", topic: "timeline" },
+  { canonical: "urgent", pattern: vaguePattern("urgent", "urgently"), dimension: "timeline", topic: "timeline" },
+  { canonical: "right-away", pattern: vaguePattern("right away", "immediately"), dimension: "timeline", topic: "timeline" },
+  { canonical: "quickly", pattern: vaguePattern("quickly", "at your earliest convenience"), dimension: "timeline", topic: "timeline" },
+
+  // Quality claims that need measurable acceptance criteria.
+  { canonical: "high-quality", pattern: vaguePattern("high[- ]quality", "top[- ]notch", "excellent"), dimension: "definition_of_done", topic: "quality" },
+  { canonical: "flawless", pattern: vaguePattern("flawless", "bug[- ]free"), dimension: "definition_of_done", topic: "quality" },
+  { canonical: "robust", pattern: vaguePattern("robust", "reliable"), dimension: "definition_of_done", topic: "quality" },
+  { canonical: "secure", pattern: vaguePattern("secure"), dimension: "definition_of_done", topic: "quality" },
+  { canonical: "scalable", pattern: vaguePattern("scalable"), dimension: "definition_of_done", topic: "quality" },
+  { canonical: "high-performance", pattern: vaguePattern("high[- ]performance", "performant"), dimension: "definition_of_done", topic: "quality" },
+  { canonical: "smooth", pattern: vaguePattern("smooth"), dimension: "definition_of_done", topic: "quality" },
+  { canonical: "works-well", pattern: vaguePattern("works well", "looks good"), dimension: "definition_of_done", topic: "quality" },
+];
+
+const VAGUE_RULE_BY_CANONICAL = new Map(
+  VAGUE_TERM_RULES.map((rule) => [rule.canonical, rule]),
+);
+
+/**
+ * Finds every distinct subjective qualifier in the request, in reading order.
+ * Whole-word matching keeps "modernise" or "simplest" from matching.
+ */
+export function findVagueTerms(text: string): DetectedVagueTerm[] {
+  const found = new Map<string, DetectedVagueTerm>();
+
+  for (const rule of VAGUE_TERM_RULES) {
+    const match = rule.pattern.exec(text);
+    if (!match) continue;
+
+    const existing = found.get(rule.canonical);
+    if (existing && existing.index <= match.index) continue;
+
+    found.set(rule.canonical, {
+      canonical: rule.canonical,
+      text: match[0],
+      dimension: rule.dimension,
+      topic: rule.topic,
+      index: match.index,
+    });
+  }
+
+  return [...found.values()].sort((a, b) => a.index - b.index);
+}
+
 /** Shape the model is asked to return (ids and offsets are assigned in code). */
 export interface RawAuditItem {
   dimension?: string | null;
@@ -218,6 +335,157 @@ function dedupeStrings(values: string[]): string[] {
   return result;
 }
 
+function formatQuotedTerms(terms: string[]): string {
+  const quoted = terms.map((term) => `"${term}"`);
+  if (quoted.length <= 1) return quoted[0] ?? "";
+  if (quoted.length === 2) return `${quoted[0]} and ${quoted[1]}`;
+  return `${quoted.slice(0, -1).join(", ")}, and ${quoted[quoted.length - 1]}`;
+}
+
+function vagueQuestion(topic: VagueTopic, terms: string[]): string {
+  const quoted = formatQuotedTerms(terms);
+  const plural = terms.length > 1;
+
+  switch (topic) {
+    case "style":
+      return `You described the work as ${quoted}. What ${
+        plural ? "do those terms" : "does that term"
+      } mean concretely — for example layout, typography, colour, density, and any reference sites?`;
+    case "scope":
+      return `You described the scope as ${quoted}. Which specific features must the first release include, and which are explicitly out of scope?`;
+    case "budget":
+      return `What numeric budget range do you mean by ${quoted}?`;
+    case "timeline":
+      return `What exact date or delivery window do you mean by ${quoted}?`;
+    case "quality":
+      return `What measurable criteria would make the work count as ${quoted}?`;
+    default:
+      return `What exactly do you mean by ${quoted}?`;
+  }
+}
+
+interface VagueGroup {
+  dimension: ProjectDimension;
+  topic: VagueTopic;
+  terms: DetectedVagueTerm[];
+}
+
+function groupVagueTerms(terms: DetectedVagueTerm[]): VagueGroup[] {
+  const groups: VagueGroup[] = [];
+
+  for (const term of terms) {
+    const group = groups.find(
+      (candidate) =>
+        candidate.dimension === term.dimension &&
+        candidate.topic === term.topic,
+    );
+
+    if (group) {
+      if (!group.terms.some((entry) => entry.canonical === term.canonical)) {
+        group.terms.push(term);
+      }
+      continue;
+    }
+
+    groups.push({
+      dimension: term.dimension,
+      topic: term.topic,
+      terms: [term],
+    });
+  }
+
+  return groups;
+}
+
+function questionMentionsTerm(
+  question: string,
+  term: DetectedVagueTerm,
+): boolean {
+  const rule = VAGUE_RULE_BY_CANONICAL.get(term.canonical);
+  return rule ? rule.pattern.test(question) : false;
+}
+
+function reasonAlreadyFlagsTerm(
+  reason: string,
+  term: DetectedVagueTerm,
+): boolean {
+  const rule = VAGUE_RULE_BY_CANONICAL.get(term.canonical);
+  if (!rule || !rule.pattern.test(reason)) return false;
+  return /subjectiv|vague|undefined|not (?:concretely )?defined|unclear|ambig/i.test(
+    reason,
+  );
+}
+
+/**
+ * Guarantees a definition question for every subjective term the model did not
+ * already ask about. One question covers all uncovered terms in a group.
+ */
+function buildVaguenessQuestions(
+  sourceText: string,
+  existing: PrioritizedQuestion[],
+): PrioritizedQuestion[] {
+  const questions: PrioritizedQuestion[] = [];
+
+  for (const group of groupVagueTerms(findVagueTerms(sourceText))) {
+    const uncovered = group.terms.filter(
+      (term) =>
+        !existing.some((question) =>
+          questionMentionsTerm(question.question, term),
+        ) &&
+        !questions.some((question) =>
+          questionMentionsTerm(question.question, term),
+        ),
+    );
+
+    if (!uncovered.length) continue;
+
+    questions.push({
+      rank: questions.length + 1,
+      question: vagueQuestion(
+        group.topic,
+        uncovered.map((term) => term.text),
+      ),
+      dimension: group.dimension,
+    });
+  }
+
+  return questions;
+}
+
+/**
+ * Records subjective wording on the audit item itself, so the reason shown to
+ * the user explains why a clarification question was raised. The status is left
+ * untouched: concrete facts in the same item stay confirmed.
+ */
+function noteVagueTerms(
+  item: DraftAuditItem,
+  detected: DetectedVagueTerm[],
+): DraftAuditItem {
+  if (item.status === "missing" || !item.source_quote) return item;
+
+  const matches: DetectedVagueTerm[] = [];
+  const seen = new Set<string>();
+
+  for (const term of detected) {
+    if (seen.has(term.canonical)) continue;
+    const rule = VAGUE_RULE_BY_CANONICAL.get(term.canonical);
+    if (!rule || !rule.pattern.test(item.source_quote)) continue;
+    if (reasonAlreadyFlagsTerm(item.reason, term)) continue;
+    seen.add(term.canonical);
+    matches.push(term);
+  }
+
+  if (!matches.length) return item;
+
+  const quoted = formatQuotedTerms(matches.map((term) => term.text));
+  const note =
+    matches.length === 1
+      ? `Subjective term ${quoted} is not concretely defined in the request.`
+      : `Subjective terms ${quoted} are not concretely defined in the request.`;
+
+  return { ...item, reason: appendReason(item.reason, note) };
+}
+
 function buildBrief(items: AuditItem[]): ProjectBrief {
   const brief = {} as ProjectBrief;
   for (const dimension of PROJECT_DIMENSIONS) {
@@ -273,6 +541,7 @@ function buildChecklist(items: AuditItem[]): ChecklistItem[] {
 }
 
 function buildQuestions(
+  sourceText: string,
   rawQuestions: RawPrioritizedQuestion[] | null | undefined,
 ): PrioritizedQuestion[] {
   const candidates = Array.isArray(rawQuestions) ? rawQuestions : [];
@@ -299,28 +568,35 @@ function buildQuestions(
   parsed.sort((a, b) => a.rank - b.rank);
 
   const seenQuestions = new Set<string>();
-  const result: PrioritizedQuestion[] = [];
+  const existing: PrioritizedQuestion[] = [];
   for (const question of parsed) {
     const key = question.question.toLowerCase();
     if (seenQuestions.has(key)) continue;
     seenQuestions.add(key);
-    result.push(question);
-    if (result.length === 6) break;
+    existing.push(question);
+    if (existing.length === 6) break;
   }
 
+  // Subjective terms ("modern", "simple", "ASAP", "affordable") outrank the
+  // model's generic questions: they are the gaps most likely to cause rework.
+  const merged = [
+    ...buildVaguenessQuestions(sourceText, existing),
+    ...existing,
+  ].slice(0, 6);
+
   // The contract promises 4–6 ranked questions. Fill deterministically when the
-  // model returns too few, preferring dimensions that are not represented yet.
+  // result is too short, preferring dimensions that are not represented yet.
   for (const dimension of PROJECT_DIMENSIONS) {
-    if (result.length >= 4) break;
-    if (result.some((question) => question.dimension === dimension)) continue;
-    result.push({
-      rank: result.length + 1,
+    if (merged.length >= 4) break;
+    if (merged.some((question) => question.dimension === dimension)) continue;
+    merged.push({
+      rank: merged.length + 1,
       question: FALLBACK_QUESTIONS[dimension],
       dimension,
     });
   }
 
-  return result.map((question, index) => ({
+  return merged.map((question, index) => ({
     ...question,
     rank: index + 1,
   }));
@@ -340,6 +616,7 @@ export function verifyAndAssemble(
   draft: RawAuditDraft | null | undefined,
 ): AuditResponse {
   const text = normalizeInput(originalText);
+  const vagueTerms = findVagueTerms(text);
   const rawItems = Array.isArray(draft?.items) ? draft.items : [];
 
   const items: DraftAuditItem[] = [];
@@ -349,7 +626,7 @@ export function verifyAndAssemble(
     if (!raw || typeof raw !== "object") continue;
     const item = buildAuditItem(raw, text);
     if (!item) continue;
-    items.push(item);
+    items.push(noteVagueTerms(item, vagueTerms));
     seenDimensions.add(item.dimension);
   }
 
@@ -383,6 +660,6 @@ export function verifyAndAssemble(
     audit_items: auditItems,
     brief: buildBrief(auditItems),
     checklist: buildChecklist(auditItems),
-    prioritized_questions: buildQuestions(draft?.prioritized_questions),
+    prioritized_questions: buildQuestions(text, draft?.prioritized_questions),
   };
 }

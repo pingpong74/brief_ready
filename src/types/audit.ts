@@ -47,6 +47,13 @@ export interface PrioritizedQuestion {
   dimension: ProjectDimension;
 }
 
+/** Frontend-only question with a stable key for editing and reordering. */
+export interface EditableQuestion {
+  id: string;
+  question: string;
+  dimension: ProjectDimension;
+}
+
 export interface AuditResponse {
   original_text: string;
   audit_items: AuditItem[];

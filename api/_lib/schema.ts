@@ -31,6 +31,12 @@ Status rules:
 - "unclear" when the client mentions the dimension but is vague, contradictory, conditional, or incomplete.
 - "missing" when the client does not mention the dimension at all.
 
+Vagueness rules:
+- Subjective qualifiers are not requirements. Terms such as "modern", "simple", "clean", "minimal", "sleek", "professional", "polished", "premium", "high-quality", "user-friendly", "seamless", "robust", "scalable", "secure", "fast", "affordable", "ASAP", "soon", "comprehensive", or "full-featured" state a preference, not a measurable specification.
+- If a dimension is supported only by a subjective term, mark it "unclear" even when a generic deliverable is named (for example, "a modern website"). Explain in reason that the term is subjective.
+- If concrete facts are also present (page counts, dates, budgets, named features), keep those facts in the summary, but note the undefined term in reason and still raise a question that quotes it.
+- Never treat a subjective term as a confirmed requirement on its own.
+
 Evidence rules:
 1. For every confirmed or unclear item, source_quote must be an exact substring copied character-for-character from inside <client_request>, including original casing, punctuation, and spacing. Do not paraphrase, correct typos, merge sentences, or add ellipses.
 2. source_quote must be null for every missing item.
@@ -38,8 +44,8 @@ Evidence rules:
 4. If you cannot find a verbatim quote for something, mark it missing instead of inventing one.
 5. Return at least one item for each of the six dimensions. If a dimension has several distinct statements, you may return several items for it (maximum 12 items total).
 6. summary is a concise, neutral restatement of only what the quote says. reason explains why the status was chosen, still without adding requirements.
-7. prioritized_questions must contain 4-6 questions ranked most important first. Each question must be answerable by the client and must name its dimension. Ask only about what is unclear or missing; never ask the client to confirm something they already stated.
-8. Do not treat polite phrasing, urgency ("ASAP"), or enthusiasm as a confirmed requirement.
+7. prioritized_questions must contain 4-6 questions ranked most important first. Each question must be answerable by the client and must name its dimension. Ask only about what is unclear or missing. Never ask the client to repeat a concrete fact they already stated, but always ask them to define every subjective term concretely, quoting the term itself. Example: If the client wrote "a modern website", ask: What does "modern" mean concretely — for example layout, typography, colour, density, or reference sites?
+8. Do not treat polite phrasing, urgency ("ASAP"), or enthusiasm as a confirmed requirement. Urgency is not a date.
 9. Return only the JSON object required by the response schema. No markdown, no HTML, no commentary.`;
 
 const dimensionEnum = [...PROJECT_DIMENSIONS];
@@ -67,7 +73,7 @@ export const auditResponseSchema: Schema = {
             type: Type.STRING,
             enum: ["confirmed", "unclear", "missing"],
             description:
-              "Whether the client explicitly stated, vaguely mentioned, or omitted this dimension.",
+              "Whether the client explicitly stated, vaguely mentioned (including subjective terms without a concrete definition), or omitted this dimension.",
           },
           summary: {
             type: Type.STRING,
@@ -98,7 +104,7 @@ export const auditResponseSchema: Schema = {
     prioritized_questions: {
       type: Type.ARRAY,
       description:
-        "4-6 clarification questions, most important first, tied to a dimension.",
+        "4-6 clarification questions, most important first, tied to a dimension. Every subjective term must have a question that quotes it and asks for a concrete definition.",
       minItems: "4",
       maxItems: "6",
       items: {

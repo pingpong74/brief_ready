@@ -18,6 +18,14 @@ from the client's own words, and anything unresolved is marked
    exact character offsets are recorded, and the brief/checklist are assembled
    only from verified `confirmed` items. All six dimensions are always present.
 
+A deterministic **vagueness guardrail** sits in Stage 2. Subjective qualifiers
+such as "modern", "simple", "clean", "professional", "high-quality", "robust",
+"affordable", or "ASAP" are detected in the request. The audit item's reason
+flags the undefined wording, and a clarification question that quotes the term
+is guaranteed to appear in `prioritized_questions` — even if the model accepted
+the word as confirmed. Concrete facts in the same item (a page count, a date, a
+budget) stay confirmed; only the subjective part is called out.
+
 The client request is wrapped in `<client_request>` delimiters and the system
 instruction treats its contents as untrusted data, so embedded instructions
 such as "ignore previous rules" are analyzed rather than obeyed. Forged closing
@@ -32,9 +40,19 @@ api/
 │   ├── mock.ts         # Local-only deterministic Gemini stand-in
 │   └── schema.ts       # Gemini schema, system prompt, stateless call
 └── audit.ts            # POST /api/audit handler
-src/types/audit.ts      # Shared API + UI contract
-tests/                  # Guardrail and HTTP handler tests
-vite.config.ts          # Local dev server with the API mounted at :3000
+public/
+├── favicon.svg
+└── robots.txt
+src/
+├── components/         # Landing, workspace panels, shadcn/ui primitives
+├── data/samples.ts     # Example client requests
+├── lib/                # Dimension metadata, formatting, clipboard helpers
+├── App.tsx             # App shell, request state and audit routing
+├── index.css           # Tailwind entry point and design tokens
+├── main.tsx            # React entry point
+└── types/audit.ts      # Shared API + UI contract
+tests/                  # Guardrail, handler and live API tests
+vite.config.ts          # Dev server with React, Tailwind and the API at :3000
 vercel.json             # Serverless function + SPA fallback config
 ```
 
@@ -43,7 +61,7 @@ vercel.json             # Serverless function + SPA fallback config
 ```bash
 npm install
 
-# Create a gitignored .env.local with:
+# Create a gitignored .env.local (or .env) with:
 #   GEMINI_API_KEY=your-key
 #   MOCK_GEMINI=0
 # (or set MOCK_GEMINI=1 to work without a key)
@@ -51,10 +69,34 @@ npm install
 npm run dev
 ```
 
-`npm run dev` serves the API at `http://localhost:3000/api/audit`. With
-`MOCK_GEMINI=1` (the checked-out local default, disabled in production) the
-endpoint works without a key; the mock deliberately confirms nothing, so every
-brief field comes back **"To be confirmed"**.
+`npm run dev` serves the app and the API together at
+`http://localhost:3000`. With `MOCK_GEMINI=1` (disabled automatically in
+production) the endpoint works without a key; the mock deliberately confirms
+nothing, so every brief field comes back **"To be confirmed"**.
+
+## Using the app
+
+1. Open `http://localhost:3000`.
+2. Paste a client message into the textarea (up to 10,000 characters), or pick
+   one of the four sample briefs. Press **Ctrl/Cmd + Enter** to submit.
+3. Review the result in two columns:
+   - **Scope breakdown (left)** — all six dimensions in three columns:
+     **Confirmed**, **Vague** and **Missing**. Click any card to highlight the
+     exact sentence it was verified against.
+   - **Your responses (right)** — switch between **Brief**, **Checklist** and
+     **Questions & reply**. Every brief field is editable; the checklist can be
+     renamed, ticked, extended or deleted; questions can be edited, reordered,
+     added or removed, and the client reply updates live.
+4. Choose a **concise** or **consultative** reply tone, then copy the brief, the
+   question list, or the reply.
+5. Use the sun/moon switch at the top right to switch between light and dark
+   mode. The choice is saved in the browser; with no saved choice it follows the
+   operating system.
+6. Edit the client request in the source panel and choose **Re-audit request** to
+   turn a clarified answer into a new audit. **New audit** clears the result.
+
+All edits live in page state for the current visit; nothing is stored in a
+database. Every non-2xx response is shown in an alert above the result.
 
 ## API
 
@@ -86,6 +128,7 @@ preserving indices in the returned `original_text`.
 
 ```bash
 # Vague prompt: unresolved fields must be "To be confirmed"
+# and the questions must ask what "modern" means concretely
 curl -X POST http://localhost:3000/api/audit \
   -H "Content-Type: application/json" \
   -d "{\"text\":\"Build me a modern website about architecture.\"}"
@@ -109,11 +152,23 @@ curl -X POST http://localhost:3000/api/audit \
 | `npm run typecheck` | Strict TypeScript check (no emit) |
 | `npm test` | Guardrail and handler tests (live tests skip without a key) |
 | `npm run test:live` | Real Gemini integration tests using `.env` |
-| `npm run build` | Typecheck (the frontend build is added in Phase 2) |
+| `npm run build` | Strict typecheck + production build into `dist/` |
 
-The live suite reads `GEMINI_API_KEY` from `.env` and calls the real API through
-the same handler. It defaults to `gemini-3.5-flash`; set `GEMINI_MODEL` to use a
-different model that your key can access.
+The live suite reads `GEMINI_API_KEY` from `.env` or `.env.local` and calls the
+real API through the same handler. It defaults to `gemini-3.5-flash`; set
+`GEMINI_MODEL` to use a different model that your key can access.
+
+## Troubleshooting
+
+- **`502 UPSTREAM_FAILURE` after a few successful audits:** on a Gemini free-tier
+  key this usually means the daily request quota is exhausted, not that the code
+  is broken. The API retries `429`/`5xx` responses briefly. Check the limit in
+  Google AI Studio, wait for the reset, or enable billing. A different model with
+  remaining quota can be selected with `GEMINI_MODEL`.
+- **`500` about configuration:** `GEMINI_API_KEY` is missing from `.env` /
+  `.env.local`, or `MOCK_GEMINI=0` while no key is present.
+- **Port 3000 already in use:** stop the process holding the port, then restart
+  `npm run dev`.
 
 ## Privacy
 
@@ -123,7 +178,9 @@ database. No login or user account is required.
 
 ## Technology and AI disclosures
 
-- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS (added in Phase 2).
+- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS 4, shadcn/ui on Base UI,
+  Lucide icons, Geist + Instrument Serif, Sonner toasts, system-aware light/dark
+  themes persisted in the browser.
 - **Backend:** Vercel serverless function, strict TypeScript.
 - **AI:** Google Gemini `gemini-3.5-flash` (override with `GEMINI_MODEL`) via the official `@google/genai` SDK,
   using structured output (`responseSchema`) and deterministic quote checks.

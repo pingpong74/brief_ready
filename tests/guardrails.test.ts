@@ -4,6 +4,7 @@ import {
   PROJECT_DIMENSIONS,
   TO_BE_CONFIRMED,
   UNVERIFIED_QUOTE_NOTE,
+  findVagueTerms,
   locateQuote,
   normalizeInput,
   verifyAndAssemble,
@@ -434,5 +435,245 @@ describe("verifyAndAssemble", () => {
     expect(result.audit_items.every((item) => item.status === "missing")).toBe(
       true,
     );
+  });
+});
+
+describe("findVagueTerms", () => {
+  it("finds subjective style words in reading order", () => {
+    const terms = findVagueTerms(
+      "Build me a modern, simple website with a clean look.",
+    );
+
+    expect(terms.map((term) => term.text)).toEqual([
+      "modern",
+      "simple",
+      "clean",
+    ]);
+    expect(terms.every((term) => term.dimension === "deliverables")).toBe(true);
+  });
+
+  it("ignores concrete requests", () => {
+    expect(
+      findVagueTerms(
+        "Build a 5-page marketing website by March 15. The budget is $8,000. Include a gallery and a contact form.",
+      ),
+    ).toEqual([]);
+  });
+
+  it("matches whole words only", () => {
+    const terms = findVagueTerms("Modernise the simplest layout quickly.");
+
+    expect(terms.map((term) => term.canonical)).toEqual(["quickly"]);
+  });
+
+  it("preserves the original casing in the detected phrase", () => {
+    const terms = findVagueTerms("Need it ASAP.");
+    const asap = terms.find((term) => term.canonical === "asap");
+
+    expect(asap?.text).toBe("ASAP");
+    expect(asap?.dimension).toBe("timeline");
+  });
+});
+
+describe("vagueness questions", () => {
+  const GENERIC_QUESTIONS: RawAuditDraft["prioritized_questions"] = [
+    {
+      rank: 1,
+      question: "What pages do you need?",
+      dimension: "deliverables",
+    },
+    {
+      rank: 2,
+      question: "Which features are required?",
+      dimension: "features",
+    },
+    {
+      rank: 3,
+      question: "When is the deadline?",
+      dimension: "timeline",
+    },
+    {
+      rank: 4,
+      question: "What does done look like?",
+      dimension: "definition_of_done",
+    },
+  ];
+
+  it("adds a targeted question for an undefined style term", () => {
+    const result = verifyAndAssemble(
+      "Build me a modern website about architecture.",
+      {
+        items: [
+          {
+            dimension: "deliverables",
+            status: "unclear",
+            summary: "A website with an undefined visual style.",
+            source_quote: "modern website",
+            reason: "The style is subjective.",
+          },
+        ],
+        prioritized_questions: GENERIC_QUESTIONS,
+      },
+    );
+
+    expect(result.prioritized_questions).toHaveLength(5);
+    const first = result.prioritized_questions[0];
+    expect(first?.dimension).toBe("deliverables");
+    expect(first?.question).toContain('"modern"');
+    expect(first?.question.toLowerCase()).toContain("mean concretely");
+
+    const deliverables = result.audit_items.find(
+      (item) => item.dimension === "deliverables",
+    );
+    expect(deliverables?.reason).toContain('Subjective term "modern"');
+  });
+
+  it("groups several vague terms into one question", () => {
+    const result = verifyAndAssemble(
+      "I need a simple, clean landing page for my startup.",
+      {
+        items: [],
+        prioritized_questions: GENERIC_QUESTIONS,
+      },
+    );
+
+    expect(result.prioritized_questions).toHaveLength(5);
+    const first = result.prioritized_questions[0];
+    expect(first?.dimension).toBe("deliverables");
+    expect(first?.question).toContain('"simple"');
+    expect(first?.question).toContain('"clean"');
+  });
+
+  it("covers budget, timeline and style wording separately", () => {
+    const result = verifyAndAssemble(
+      "We need a clean landing page ASAP with an affordable budget.",
+      {
+        items: [],
+        prioritized_questions: GENERIC_QUESTIONS,
+      },
+    );
+
+    const questions = result.prioritized_questions.map((entry) => entry.question);
+    expect(questions.some((question) => question.includes('"clean"'))).toBe(
+      true,
+    );
+    expect(questions.some((question) => question.includes('"ASAP"'))).toBe(true);
+    expect(
+      questions.some((question) => question.includes('"affordable"')),
+    ).toBe(true);
+    expect(result.prioritized_questions).toHaveLength(6);
+  });
+
+  it("groups quality claims into one definition-of-done question", () => {
+    const result = verifyAndAssemble(
+      "Please deliver a high-quality, robust build.",
+      {
+        items: [],
+        prioritized_questions: GENERIC_QUESTIONS,
+      },
+    );
+
+    const question = result.prioritized_questions.find(
+      (entry) => entry.dimension === "definition_of_done",
+    );
+    expect(question?.question).toContain('"high-quality"');
+    expect(question?.question).toContain('"robust"');
+  });
+
+  it("does not duplicate a question that already names the term", () => {
+    const result = verifyAndAssemble("Build a modern website.", {
+      items: [],
+      prioritized_questions: [
+        {
+          rank: 1,
+          question: 'What does "modern" mean to you?',
+          dimension: "deliverables",
+        },
+        {
+          rank: 2,
+          question: "Which features are required?",
+          dimension: "features",
+        },
+        {
+          rank: 3,
+          question: "When is the deadline?",
+          dimension: "timeline",
+        },
+        {
+          rank: 4,
+          question: "What does done look like?",
+          dimension: "definition_of_done",
+        },
+      ],
+    });
+
+    expect(result.prioritized_questions).toHaveLength(4);
+    expect(
+      result.prioritized_questions.filter((entry) =>
+        entry.question.includes('"modern"'),
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("keeps the six-question cap while prioritising vague terms", () => {
+    const sixQuestions = Array.from({ length: 6 }, (_, index) => ({
+      rank: index + 1,
+      question: `Question ${index + 1}?`,
+      dimension: PROJECT_DIMENSIONS[index],
+    }));
+
+    const result = verifyAndAssemble("Build a modern website.", {
+      items: [],
+      prioritized_questions: sixQuestions,
+    });
+
+    expect(result.prioritized_questions).toHaveLength(6);
+    expect(result.prioritized_questions[0]?.question).toContain('"modern"');
+    expect(result.prioritized_questions.map((entry) => entry.rank)).toEqual([
+      1, 2, 3, 4, 5, 6,
+    ]);
+  });
+
+  it("notes the vague term without discarding confirmed concrete facts", () => {
+    const result = verifyAndAssemble("Build a modern 5-page website.", {
+      items: [
+        {
+          dimension: "deliverables",
+          status: "confirmed",
+          summary: "Five-page website.",
+          source_quote: "modern 5-page website",
+          reason: "The page count is explicit.",
+        },
+      ],
+      prioritized_questions: GENERIC_QUESTIONS,
+    });
+
+    const deliverables = result.audit_items.find(
+      (item) => item.dimension === "deliverables",
+    );
+    expect(deliverables?.status).toBe("confirmed");
+    expect(deliverables?.reason).toContain('Subjective term "modern"');
+    expect(result.brief.deliverables).toBe("Five-page website.");
+  });
+
+  it("does not repeat a vagueness note the model already wrote", () => {
+    const result = verifyAndAssemble("Build a modern website.", {
+      items: [
+        {
+          dimension: "deliverables",
+          status: "unclear",
+          summary: "A website with an undefined style.",
+          source_quote: "modern website",
+          reason:
+            'The word "modern" is subjective and its visual meaning is undefined.',
+        },
+      ],
+      prioritized_questions: GENERIC_QUESTIONS,
+    });
+
+    const deliverables = result.audit_items.find(
+      (item) => item.dimension === "deliverables",
+    );
+    expect(deliverables?.reason).not.toContain("Subjective term");
   });
 });

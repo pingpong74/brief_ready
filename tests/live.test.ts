@@ -123,6 +123,28 @@ live("live Gemini integration", () => {
   );
 
   it(
+    "asks the client to define subjective terms",
+    async () => {
+      const state = await postAudit(
+        "Build me a modern, simple website about architecture.",
+      );
+
+      expect(state.statusCode).toBe(200);
+      const audit = JSON.parse(state.body) as AuditResponse;
+
+      expect(audit.prioritized_questions.length).toBeGreaterThanOrEqual(4);
+      expect(audit.prioritized_questions.length).toBeLessThanOrEqual(6);
+
+      const asked = audit.prioritized_questions
+        .map((question) => question.question)
+        .join(" ");
+      expect(asked).toContain('"modern"');
+      expect(asked).toContain('"simple"');
+    },
+    90_000,
+  );
+
+  it(
     "does not treat an injected instruction as a confirmed budget",
     async () => {
       const state = await postAudit(

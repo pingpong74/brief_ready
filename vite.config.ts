@@ -1,5 +1,8 @@
 import { defineConfig, loadEnv, type Plugin } from "vite";
+import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { fileURLToPath } from "node:url";
 
 function auditApiDevServer(): Plugin {
   return {
@@ -49,14 +52,19 @@ function auditApiDevServer(): Plugin {
 export default defineConfig(({ mode }) => {
   // Vite loads .env files into `env`, but server code reads process.env.
   const env = loadEnv(mode, process.cwd(), "");
-  for (const key of ["GEMINI_API_KEY", "MOCK_GEMINI"] as const) {
+  for (const key of ["GEMINI_API_KEY", "GEMINI_MODEL", "MOCK_GEMINI"] as const) {
     if (!process.env[key] && env[key]) {
       process.env[key] = env[key];
     }
   }
 
   return {
-    plugins: [auditApiDevServer()],
+    plugins: [react(), tailwindcss(), auditApiDevServer()],
+    resolve: {
+      alias: {
+        "@": fileURLToPath(new URL("./src", import.meta.url)),
+      },
+    },
     server: {
       port: 3000,
       strictPort: true,
