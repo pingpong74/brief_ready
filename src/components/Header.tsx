@@ -10,7 +10,7 @@ interface HeaderProps {
 export function Header({ hasAudit, onNewAudit }: HeaderProps) {
   return (
     <header className="sticky top-0 z-40 border-b border-border/70 bg-background/95 backdrop-blur-xl">
-      <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6 lg:px-8">
         <button
           type="button"
           onClick={onNewAudit}
@@ -35,9 +35,15 @@ export function Header({ hasAudit, onNewAudit }: HeaderProps) {
             Private by design
           </span>
           {hasAudit ? (
-            <Button variant="outline" size="sm" onClick={onNewAudit}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onNewAudit}
+              aria-label="Start a new audit"
+              className="px-2.5 sm:px-3"
+            >
               <Plus className="size-3.5" />
-              New audit
+              <span className="hidden sm:inline">New audit</span>
             </Button>
           ) : null}
           <ThemeToggle />

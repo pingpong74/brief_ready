@@ -4,7 +4,6 @@ import {
   CircleDashed,
   type LucideIcon,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import type { AuditStatus } from "@/types/audit";
 
 interface StatusMeta {
@@ -53,17 +52,3 @@ export const STATUS_META: Record<AuditStatus, StatusMeta> = {
   },
 };
 
-export function StatusBadge({ status }: { status: AuditStatus }) {
-  const meta = STATUS_META[status];
-  const Icon = meta.icon;
-
-  return (
-    <Badge
-      variant="outline"
-      className={`gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${meta.badge}`}
-    >
-      <Icon className="size-3" />
-      {meta.label}
-    </Badge>
-  );
-}

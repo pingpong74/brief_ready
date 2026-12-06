@@ -1,9 +1,13 @@
 import { Readable } from "node:stream";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { resetAuditCache } from "../api/_lib/cache";
+import { UpstreamQuotaError } from "../api/_lib/errors";
 import type { RawAuditDraft } from "../api/_lib/guardrails";
+import { resetRateLimitState } from "../api/_lib/rateLimit";
 
 vi.mock("../api/_lib/schema", () => ({
+  AUDIT_MODEL: "gemini-3.5-flash-lite",
   callGeminiForAudit: vi.fn(),
 }));
 
@@ -103,10 +107,23 @@ const DRAFT: RawAuditDraft = {
   ],
 };
 
+const ORIGINAL_API_KEY = process.env.GEMINI_API_KEY;
+const ORIGINAL_MOCK = process.env.MOCK_GEMINI;
+
 beforeEach(() => {
+  resetRateLimitState();
+  resetAuditCache();
   process.env.GEMINI_API_KEY = "test-key";
   delete process.env.MOCK_GEMINI;
   vi.mocked(callGeminiForAudit).mockReset();
+});
+
+afterAll(() => {
+  if (ORIGINAL_API_KEY === undefined) delete process.env.GEMINI_API_KEY;
+  else process.env.GEMINI_API_KEY = ORIGINAL_API_KEY;
+
+  if (ORIGINAL_MOCK === undefined) delete process.env.MOCK_GEMINI;
+  else process.env.MOCK_GEMINI = ORIGINAL_MOCK;
 });
 
 describe("POST /api/audit", () => {
@@ -305,5 +322,84 @@ describe("POST /api/audit", () => {
     } finally {
       process.env.NODE_ENV = previous;
     }
+  });
+
+  it("serves a repeated request from the in-memory cache", async () => {
+    vi.mocked(callGeminiForAudit).mockResolvedValue(DRAFT);
+
+    const first = createResponse();
+    await handler(
+      createRequest("POST", { text: "The same client request." }),
+      first.res,
+    );
+    expect(first.state.statusCode).toBe(200);
+    expect(first.state.headers["x-audit-cache"]).toBe("miss");
+
+    const second = createResponse();
+    await handler(
+      createRequest("POST", { text: "The same client request." }),
+      second.res,
+    );
+    expect(second.state.statusCode).toBe(200);
+    expect(second.state.headers["x-audit-cache"]).toBe("hit");
+    expect(callGeminiForAudit).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(second.state.body)).toEqual(
+      JSON.parse(first.state.body),
+    );
+  });
+
+  it("does not cache different requests", async () => {
+    vi.mocked(callGeminiForAudit).mockResolvedValue(DRAFT);
+
+    const first = createResponse();
+    await handler(createRequest("POST", { text: "First request." }), first.res);
+    const second = createResponse();
+    await handler(createRequest("POST", { text: "Second request." }), second.res);
+
+    expect(first.state.headers["x-audit-cache"]).toBe("miss");
+    expect(second.state.headers["x-audit-cache"]).toBe("miss");
+    expect(callGeminiForAudit).toHaveBeenCalledTimes(2);
+  });
+
+  it("bypasses the cache in mock mode", async () => {
+    process.env.MOCK_GEMINI = "1";
+
+    const { res, state } = createResponse();
+    await handler(createRequest("POST", { text: "A valid request." }), res);
+
+    expect(state.statusCode).toBe(200);
+    expect(state.headers["x-audit-cache"]).toBe("bypass");
+  });
+
+  it("maps an exhausted provider quota to 429 instead of 502", async () => {
+    vi.mocked(callGeminiForAudit).mockRejectedValue(new UpstreamQuotaError());
+
+    const { res, state } = createResponse();
+    await handler(createRequest("POST", { text: "A valid request." }), res);
+
+    expect(state.statusCode).toBe(429);
+    expect(parseBody(state).error).toMatchObject({ code: "RATE_LIMITED" });
+    expect(state.headers["retry-after"]).toBe("60");
+  });
+
+  it("rate-limits a burst from a single client", async () => {
+    vi.mocked(callGeminiForAudit).mockResolvedValue(DRAFT);
+
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      const { res, state } = createResponse();
+      await handler(
+        createRequest("POST", { text: `A valid request ${attempt}.` }),
+        res,
+      );
+      expect(state.statusCode).toBe(200);
+    }
+
+    const { res, state } = createResponse();
+    await handler(createRequest("POST", { text: "One too many." }), res);
+
+    expect(state.statusCode).toBe(429);
+    expect(parseBody(state).error).toMatchObject({ code: "RATE_LIMITED" });
+    expect(Number(state.headers["retry-after"])).toBeGreaterThan(0);
+    expect(callGeminiForAudit).toHaveBeenCalledTimes(10);
   });
 });

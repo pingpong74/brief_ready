@@ -7,8 +7,9 @@ import {
 } from "../api/_lib/guardrails";
 import type { AuditResponse } from "../src/types/audit";
 
+const RUN_LIVE = process.env.RUN_LIVE_TESTS === "1";
 const API_KEY = (process.env.GEMINI_API_KEY ?? "").trim();
-const live = API_KEY ? describe : describe.skip;
+const live = RUN_LIVE && API_KEY ? describe : describe.skip;
 
 interface ResponseState {
   statusCode: number;
@@ -46,8 +47,9 @@ async function postAudit(text: string): Promise<ResponseState> {
 }
 
 /**
- * These tests make real Gemini calls and are skipped automatically when no
- * GEMINI_API_KEY is present. Run them with `npm run test:live`.
+ * These tests make real Gemini calls. They are skipped unless the live config
+ * sets RUN_LIVE_TESTS=1 and a GEMINI_API_KEY is present. Run them only with
+ * `npm run test:live`; the default `npm test` never reaches Gemini.
  */
 live("live Gemini integration", () => {
   beforeAll(() => {

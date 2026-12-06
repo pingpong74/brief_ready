@@ -3,9 +3,11 @@ import { Header } from "@/components/Header";
 import { Landing } from "@/components/Landing";
 import { Workspace } from "@/components/Workspace";
 import { Toaster } from "@/components/ui/sonner";
+import { MAX_INPUT_LENGTH } from "@/lib/constants";
 import type { AuditErrorResponse, AuditResponse } from "@/types/audit";
 
-const MAX_INPUT_LENGTH = 10_000;
+/** Hard client-side ceiling so a stalled function cannot hang the UI. */
+const REQUEST_TIMEOUT_MS = 45_000;
 
 async function getErrorMessage(response: Response): Promise<string> {
   try {
@@ -56,11 +58,18 @@ export default function App() {
     setInput(trimmed);
     if (mode === "new") setAudit(null);
 
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(
+      () => controller.abort(),
+      REQUEST_TIMEOUT_MS,
+    );
+
     try {
       const response = await fetch("/api/audit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: trimmed }),
+        signal: controller.signal,
       });
 
       if (!response.ok) {
@@ -78,12 +87,20 @@ export default function App() {
       setRunId((current) => current + 1);
       window.scrollTo(0, 0);
     } catch (requestError) {
+      if (controller.signal.aborted) {
+        setError(
+          "The audit took too long to respond. Please check your connection and try again.",
+        );
+        return;
+      }
+
       setError(
         requestError instanceof Error
           ? `Could not reach the audit service: ${requestError.message}`
           : "Could not reach the audit service.",
       );
     } finally {
+      window.clearTimeout(timeoutId);
       setIsLoading(false);
     }
   }

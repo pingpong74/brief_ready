@@ -8,27 +8,13 @@ import type {
   ProjectDimension,
 } from "../../src/types/audit";
 
+import { DIMENSION_LABELS, PROJECT_DIMENSIONS } from "../../src/lib/constants";
+
 /**
  * The six dimensions the audit must always cover. Every response is guaranteed
  * to contain at least one item for each, even when the model omits one.
  */
-export const PROJECT_DIMENSIONS = [
-  "deliverables",
-  "features",
-  "timeline",
-  "content_ownership",
-  "constraints_budget",
-  "definition_of_done",
-] as const satisfies readonly ProjectDimension[];
-
-export const DIMENSION_LABELS: Record<ProjectDimension, string> = {
-  deliverables: "Deliverables",
-  features: "Features",
-  timeline: "Timeline",
-  content_ownership: "Content & Ownership",
-  constraints_budget: "Constraints & Budget",
-  definition_of_done: "Definition of Done",
-};
+export { DIMENSION_LABELS, PROJECT_DIMENSIONS };
 
 export const TO_BE_CONFIRMED = "To be confirmed";
 export const UNVERIFIED_QUOTE_NOTE =

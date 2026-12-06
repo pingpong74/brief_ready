@@ -30,9 +30,15 @@ export function briefToMarkdown(
   return `${lines.join("\n").trim()}\n`;
 }
 
+/** Drops blank questions so the copy/export never emits an empty numbered line. */
+function nonEmptyQuestions(questions: EditableQuestion[]): EditableQuestion[] {
+  return questions.filter((question) => question.question.trim().length > 0);
+}
+
 export function questionsToPlainText(questions: EditableQuestion[]): string {
-  if (questions.length === 0) return "No open questions.";
-  return questions
+  const answered = nonEmptyQuestions(questions);
+  if (answered.length === 0) return "No open questions.";
+  return answered
     .map(
       (question, index) =>
         `${index + 1}. [${DIMENSION_LABELS[question.dimension]}] ${question.question.trim()}`,
@@ -44,11 +50,12 @@ export function buildReplyEmail(
   questions: EditableQuestion[],
   tone: ReplyTone,
 ): string {
-  if (questions.length === 0) {
+  const answered = nonEmptyQuestions(questions);
+  if (answered.length === 0) {
     return "Hi,\n\nThanks for the brief — I have everything I need to put a proposal together.\n\nBest regards,";
   }
 
-  const numbered = questions
+  const numbered = answered
     .map((question, index) => `${index + 1}. ${question.question.trim()}`)
     .join("\n");
 

@@ -1,10 +1,18 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { MAX_INPUT_LENGTH } from "../src/lib/constants";
 import type { AuditErrorResponse } from "../src/types/audit";
+import {
+  auditCacheKey,
+  readAuditCache,
+  writeAuditCache,
+} from "./_lib/cache";
+import { UpstreamQuotaError, upstreamErrorDetails } from "./_lib/errors";
 import { normalizeInput, verifyAndAssemble } from "./_lib/guardrails";
 import { isMockEnabled, mockAuditDraft } from "./_lib/mock";
-import { callGeminiForAudit } from "./_lib/schema";
+import { checkRateLimit, getClientKey } from "./_lib/rateLimit";
+import { AUDIT_MODEL, callGeminiForAudit } from "./_lib/schema";
 
-export const MAX_INPUT_LENGTH = 10_000;
+export { MAX_INPUT_LENGTH };
 
 const MAX_BODY_BYTES = 64 * 1_024;
 
@@ -91,6 +99,26 @@ export default async function handler(
       return;
     }
 
+    const limit = checkRateLimit(getClientKey(req));
+    if (!limit.allowed) {
+      sendJson(
+        res,
+        429,
+        apiError(
+          "RATE_LIMITED",
+          limit.retryAfterSeconds > 60
+            ? "The audit service has reached its daily limit. Please try again later."
+            : "Too many audit requests. Please wait a moment and try again.",
+        ),
+        {
+          "Retry-After": String(limit.retryAfterSeconds),
+          "X-RateLimit-Limit": String(limit.limit),
+          "X-RateLimit-Remaining": "0",
+        },
+      );
+      return;
+    }
+
     let body: unknown;
     try {
       body = await parseBody(req);
@@ -146,6 +174,7 @@ export default async function handler(
     const normalized = normalizeInput(text);
 
     let draft;
+    let cacheKey: string | null = null;
     if (isMockEnabled()) {
       draft = mockAuditDraft(normalized);
     } else {
@@ -163,10 +192,31 @@ export default async function handler(
         return;
       }
 
+      cacheKey = auditCacheKey(normalized, AUDIT_MODEL);
+      const cached = readAuditCache(cacheKey);
+      if (cached) {
+        sendJson(res, 200, cached, { "X-Audit-Cache": "hit" });
+        return;
+      }
+
       try {
         draft = await callGeminiForAudit(normalized, apiKey);
       } catch (error) {
-        console.error("audit: Gemini call failed", error);
+        if (error instanceof UpstreamQuotaError) {
+          console.error("audit: Gemini quota exhausted");
+          sendJson(
+            res,
+            429,
+            apiError(
+              "RATE_LIMITED",
+              "The audit service has reached its usage limit. Please try again later.",
+            ),
+            { "Retry-After": "60" },
+          );
+          return;
+        }
+
+        console.error("audit: Gemini call failed", upstreamErrorDetails(error));
         sendJson(
           res,
           502,
@@ -192,7 +242,11 @@ export default async function handler(
       return;
     }
 
-    sendJson(res, 200, audit);
+    if (cacheKey) writeAuditCache(cacheKey, audit);
+
+    sendJson(res, 200, audit, {
+      "X-Audit-Cache": cacheKey ? "miss" : "bypass",
+    });
   } catch (error) {
     console.error("audit: unexpected error", error);
     sendJson(

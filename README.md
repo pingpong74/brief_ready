@@ -36,8 +36,11 @@ tags in the input are escaped before the call.
 ```text
 api/
 ├── _lib/
+│   ├── cache.ts        # Short-lived in-memory audit cache
+│   ├── errors.ts       # Quota errors and safe upstream logging
 │   ├── guardrails.ts   # Quote verification, offset mapping, assembly
 │   ├── mock.ts         # Local-only deterministic Gemini stand-in
+│   ├── rateLimit.ts    # Best-effort per-client request limiter
 │   └── schema.ts       # Gemini schema, system prompt, stateless call
 └── audit.ts            # POST /api/audit handler
 public/
@@ -118,11 +121,28 @@ Returns `AuditResponse` (`original_text`, `audit_items`, `brief`, `checklist`,
 | `200` | Audit assembled |
 | `400` | Missing/empty text, invalid JSON, or text over 10,000 characters |
 | `405` | Method other than `POST` |
+| `429` | Per-client rate limit or exhausted Gemini quota (`Retry-After` set) |
 | `500` | Missing server configuration or unexpected failure |
 | `502` | Upstream Gemini failure |
 
 Input is capped at **10,000 characters**. `\r\n` is normalized to `\n` while
 preserving indices in the returned `original_text`.
+
+Requests are rate-limited per client at **10 per minute** and **200 per day**
+per serverless instance, as a best-effort guard against a single client draining
+the Gemini quota. The limiter is in memory, so put Vercel Firewall or a shared
+store in front of it for hard production limits.
+
+### Caching
+
+A verified audit is cached in memory for **1 hour per serverless instance**,
+keyed by `SHA-256(model + normalized text)`. Repeating identical text returns
+the cached JSON with `X-Audit-Cache: hit` and does not call Gemini; a fresh call
+returns `miss`, and mock mode returns `bypass`. Entries are capped at **200** and
+evicted least-recently-used first. Only verified, fully assembled audits are
+stored, the key is a hash rather than the raw text, and nothing is written to
+disk. Because instances are ephemeral and not shared, this is a quota saver, not
+a durable store.
 
 ### Smoke tests
 
@@ -150,21 +170,27 @@ curl -X POST http://localhost:3000/api/audit \
 | --- | --- |
 | `npm run dev` | Vite dev server + local API on port 3000 |
 | `npm run typecheck` | Strict TypeScript check (no emit) |
-| `npm test` | Guardrail and handler tests (live tests skip without a key) |
-| `npm run test:live` | Real Gemini integration tests using `.env` |
+| `npm test` | Offline guardrail and handler tests — never calls Gemini |
+| `npm run test:live` | Real Gemini integration tests using `.env` (spends quota) |
 | `npm run build` | Strict typecheck + production build into `dist/` |
 
-The live suite reads `GEMINI_API_KEY` from `.env` or `.env.local` and calls the
-real API through the same handler. It defaults to `gemini-3.5-flash`; set
+`npm test` and `npm run test:watch` exclude the live suite entirely, so they
+cannot reach Gemini even if `GEMINI_API_KEY` is exported in your shell.
+
+The live suite reads `GEMINI_API_KEY` from `.env` or `.env.local`, is gated
+behind `RUN_LIVE_TESTS=1` (set by `vitest.live.config.ts`), and calls the real
+API through the same handler. It defaults to `gemini-3.5-flash-lite`; set
 `GEMINI_MODEL` to use a different model that your key can access.
 
 ## Troubleshooting
 
-- **`502 UPSTREAM_FAILURE` after a few successful audits:** on a Gemini free-tier
-  key this usually means the daily request quota is exhausted, not that the code
-  is broken. The API retries `429`/`5xx` responses briefly. Check the limit in
-  Google AI Studio, wait for the reset, or enable billing. A different model with
-  remaining quota can be selected with `GEMINI_MODEL`.
+- **`429 RATE_LIMITED`:** either this client sent more than 10 requests in a
+  minute, or the Gemini key has run out of quota. Quota responses are not
+  retried, because a daily limit will not recover in a few seconds. Check the
+  limit in Google AI Studio, wait for the reset, enable billing, or pick a model
+  with remaining quota via `GEMINI_MODEL`.
+- **`502 UPSTREAM_FAILURE`:** Gemini returned a server error after a short
+  retry. Try again; if it persists, check the Google AI Studio status page.
 - **`500` about configuration:** `GEMINI_API_KEY` is missing from `.env` /
   `.env.local`, or `MOCK_GEMINI=0` while no key is present.
 - **Port 3000 already in use:** stop the process holding the port, then restart
@@ -174,7 +200,10 @@ real API through the same handler. It defaults to `gemini-3.5-flash`; set
 
 Audits are stateless. Pasted text is held in memory for the duration of the
 request, sent to the Google Gemini API for classification, and not written to a
-database. No login or user account is required.
+database. A completed audit may be kept in a short-lived in-memory cache (1 hour,
+200 entries per instance) so identical text does not spend quota twice; it is
+never written to disk or shared between instances. No login or user account is
+required.
 
 ## Technology and AI disclosures
 
@@ -182,7 +211,7 @@ database. No login or user account is required.
   Lucide icons, Geist + Instrument Serif, Sonner toasts, system-aware light/dark
   themes persisted in the browser.
 - **Backend:** Vercel serverless function, strict TypeScript.
-- **AI:** Google Gemini `gemini-3.5-flash` (override with `GEMINI_MODEL`) via the official `@google/genai` SDK,
+- **AI:** Google Gemini `gemini-3.5-flash-lite` (override with `GEMINI_MODEL`) via the official `@google/genai` SDK,
   using structured output (`responseSchema`) and deterministic quote checks.
 - **AI assistance:** Code and documentation were built with AI assistance, then
   reviewed and tested by the developer.

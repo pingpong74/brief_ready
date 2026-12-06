@@ -1,14 +1,16 @@
 import { GoogleGenAI, ThinkingLevel, Type } from "@google/genai";
 import type { Schema } from "@google/genai";
+import { UpstreamQuotaError, isQuotaError } from "./errors";
 import { PROJECT_DIMENSIONS } from "./guardrails";
 import type { RawAuditDraft } from "./guardrails";
 
-const DEFAULT_MODEL = "gemini-3.5-flash";
+const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 export const AUDIT_MODEL =
   (process.env.GEMINI_MODEL ?? "").trim() || DEFAULT_MODEL;
 const MAX_OUTPUT_TOKENS = 8_192;
-const REQUEST_TIMEOUT_MS = 30_000;
-const RETRY_DELAYS_MS = [0, 500, 1_500];
+// Two attempts of 12s plus backoff stay under Vercel's 30s function budget.
+const REQUEST_TIMEOUT_MS = 12_000;
+const RETRY_DELAYS_MS = [0, 750];
 
 /**
  * Stage 1 system instruction. The model is an extractor, never a writer: it may
@@ -150,7 +152,7 @@ function isTransientUpstreamError(error: unknown): boolean {
   const status = (error as { status?: unknown }).status;
   return (
     typeof status === "number" &&
-    [429, 500, 502, 503, 504].includes(status)
+    [500, 502, 503, 504].includes(status)
   );
 }
 
@@ -183,6 +185,7 @@ async function generateWithRetry(
       });
     } catch (error) {
       lastError = error;
+      if (isQuotaError(error)) throw new UpstreamQuotaError();
       const canRetry =
         isTransientUpstreamError(error) &&
         attempt < RETRY_DELAYS_MS.length - 1;

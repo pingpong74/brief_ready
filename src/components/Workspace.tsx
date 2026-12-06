@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, LayoutGrid, PencilLine } from "lucide-react";
 import { AuditBoard } from "@/components/AuditBoard";
 import { BriefFields } from "@/components/BriefFields";
@@ -58,7 +58,13 @@ export function Workspace({
     end: number;
   } | null>(null);
   const [tab, setTab] = useState("brief");
-  const [pendingText, setPendingText] = useState<string | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  // Move focus to the result heading after a completed audit so keyboard and
+  // screen-reader users are not dropped back on <body>.
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, []);
 
   useEffect(() => {
     if (replyDirty) return;
@@ -93,7 +99,6 @@ export function Workspace({
   }
 
   function handleReaudit(text: string) {
-    setPendingText(text);
     setActiveHighlight(null);
     onReaudit(text);
   }
@@ -106,7 +111,11 @@ export function Workspace({
             <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-primary">
               Audit complete
             </p>
-            <h1 className="mt-2 text-balance font-display text-3xl leading-tight tracking-[-0.02em] sm:text-4xl">
+            <h1
+              ref={headingRef}
+              tabIndex={-1}
+              className="mt-2 text-balance font-display text-3xl leading-tight tracking-[-0.02em] outline-none sm:text-4xl"
+            >
               Your verified scope audit
             </h1>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">
@@ -154,14 +163,18 @@ export function Workspace({
           <div>
             <p className="font-semibold">The re-audit could not finish</p>
             <p className="mt-0.5 text-rose-800 dark:text-rose-300">{error}</p>
+            <p className="mt-1 text-rose-800/90 dark:text-rose-300/90">
+              Your request is still in the editor above. Everything below shows
+              the previous audit.
+            </p>
           </div>
         </div>
       ) : null}
 
       <div className="mt-5">
         <SourcePanel
-          text={pendingText ?? audit.original_text}
-          highlight={pendingText ? null : activeHighlight}
+          text={audit.original_text}
+          highlight={activeHighlight}
           isReauditing={isReauditing}
           onReaudit={handleReaudit}
         />
@@ -191,7 +204,7 @@ export function Workspace({
               </div>
             </div>
             <span className="rounded-full border border-border/80 bg-background/60 px-2.5 py-1 text-[10px] font-semibold tabular-nums text-muted-foreground">
-              {audit.audit_items.length} dimensions
+              {audit.audit_items.length} findings
             </span>
           </div>
 

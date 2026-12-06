@@ -93,6 +93,12 @@ export function AuditBoard({
 
                         {item.status !== "missing" ? (
                           <span
+                            role="img"
+                            aria-label={
+                              item.quote_verified
+                                ? "Quote verified against the client request"
+                                : "Quote could not be verified"
+                            }
                             title={
                               item.quote_verified
                                 ? "Verified against the client request"

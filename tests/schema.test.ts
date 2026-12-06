@@ -26,6 +26,7 @@ vi.mock("@google/genai", () => {
   };
 });
 
+import { UpstreamQuotaError } from "../api/_lib/errors";
 import {
   AUDIT_MODEL,
   AUDIT_SYSTEM_PROMPT,
@@ -109,7 +110,7 @@ describe("callGeminiForAudit", () => {
     expect(draft).toEqual({ items: [], prioritized_questions: [] });
     expect(constructorSpy).toHaveBeenCalledWith({
       apiKey: "secret-key",
-      httpOptions: { timeout: 30_000 },
+      httpOptions: { timeout: 12_000 },
     });
 
     const call = generateContent.mock.calls[0]?.[0] as {
@@ -119,7 +120,7 @@ describe("callGeminiForAudit", () => {
     };
     expect(call.model).toBe(AUDIT_MODEL);
     if (!process.env.GEMINI_MODEL) {
-      expect(AUDIT_MODEL).toBe("gemini-3.5-flash");
+      expect(AUDIT_MODEL).toBe("gemini-3.5-flash-lite");
     }
     expect(call.contents).toContain("<client_request>\nBuild a website.\n</client_request>");
     expect(call.config.temperature).toBe(0);
@@ -146,6 +147,28 @@ describe("callGeminiForAudit", () => {
 
     expect(draft).toEqual({ items: [], prioritized_questions: [] });
     expect(generateContent).toHaveBeenCalledTimes(2);
+  });
+
+  it("stops after the retry budget", async () => {
+    const busy = Object.assign(new Error("high demand"), { status: 503 });
+    generateContent.mockRejectedValue(busy);
+
+    await expect(callGeminiForAudit("Build a website.", "key")).rejects.toThrow(
+      "high demand",
+    );
+    expect(generateContent).toHaveBeenCalledTimes(2);
+  });
+
+  it("maps quota exhaustion to UpstreamQuotaError without retrying", async () => {
+    const quota = Object.assign(new Error("RESOURCE_EXHAUSTED: quota"), {
+      status: 429,
+    });
+    generateContent.mockRejectedValue(quota);
+
+    await expect(
+      callGeminiForAudit("Build a website.", "key"),
+    ).rejects.toBeInstanceOf(UpstreamQuotaError);
+    expect(generateContent).toHaveBeenCalledTimes(1);
   });
 
   it("does not retry a non-transient upstream error", async () => {

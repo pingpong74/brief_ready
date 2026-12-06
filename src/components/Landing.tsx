@@ -150,9 +150,12 @@ export function Landing({
           </div>
         </form>
 
-        <div aria-live="polite" className="min-h-6">
+        <div className="min-h-6">
           {isLoading ? (
-            <p className="mt-3 flex items-center justify-center gap-2 text-sm text-muted-foreground">
+            <p
+              role="status"
+              className="mt-3 flex items-center justify-center gap-2 text-sm text-muted-foreground"
+            >
               <span className="size-1.5 animate-pulse rounded-full bg-primary" />
               Checking every claim against the client&rsquo;s words…
             </p>

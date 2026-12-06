@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { MAX_INPUT_LENGTH } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
 interface SourcePanelProps {
@@ -120,13 +121,15 @@ export function SourcePanel({
                 value={draft}
                 onChange={(event) => setDraft(event.target.value)}
                 rows={6}
-                maxLength={10_000}
+                maxLength={MAX_INPUT_LENGTH}
+                disabled={isReauditing}
                 aria-label="Edit the client request"
                 className="min-h-[160px] resize-y border-border/80 bg-background/80 px-3.5 py-3 text-sm leading-6"
               />
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-[11px] text-muted-foreground">
-                  {draft.length.toLocaleString("en-US")} / 10,000
+                  {draft.length.toLocaleString("en-US")} /{" "}
+                  {MAX_INPUT_LENGTH.toLocaleString("en-US")}
                 </p>
                 <div className="flex items-center gap-2">
                   <Button
@@ -144,10 +147,7 @@ export function SourcePanel({
                     type="button"
                     size="sm"
                     disabled={isReauditing || draft.trim().length === 0}
-                    onClick={() => {
-                      onReaudit(draft);
-                      setEditing(false);
-                    }}
+                    onClick={() => onReaudit(draft)}
                   >
                     {isReauditing ? (
                       <Loader2 className="size-3.5 animate-spin" />
