@@ -81,7 +81,7 @@ nothing, so every brief field comes back **"To be confirmed"**.
 
 1. Open `http://localhost:3000`.
 2. Paste a client message into the textarea (up to 10,000 characters), or pick
-   one of the four sample briefs. Press **Ctrl/Cmd + Enter** to submit.
+   one of the four sample briefs, then press **Audit request**.
 3. Review the result in two columns:
    - **Scope breakdown (left)** — all six dimensions in three columns:
      **Confirmed**, **Vague** and **Missing**. Click any card to highlight the

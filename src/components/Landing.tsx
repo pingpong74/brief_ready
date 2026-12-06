@@ -3,13 +3,11 @@ import {
   ArrowRight,
   ArrowUpRight,
   BadgeCheck,
-  FileSearch,
   Loader2,
   PencilLine,
   Send,
   Sparkles,
 } from "lucide-react";
-import type { KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -52,13 +50,6 @@ export function Landing({
   error,
   maxLength,
 }: LandingProps) {
-  function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
-      event.preventDefault();
-      onSubmit();
-    }
-  }
-
   return (
     <main className="mx-auto max-w-[1400px] px-4 pb-24 pt-12 sm:px-6 sm:pt-16 lg:px-8">
       <section className="mx-auto max-w-3xl text-center">
@@ -109,43 +100,30 @@ export function Landing({
               required
               value={value}
               onChange={(event) => onChange(event.target.value)}
-              onKeyDown={handleKeyDown}
               disabled={isLoading}
               placeholder="e.g. Build me a modern website for our architecture studio. We need a gallery and a contact form. Budget is $8,000. Launch by March 15."
               className="mb-2 min-h-[200px] resize-none border-0 bg-transparent px-5 py-4 text-[15px] leading-7 shadow-none placeholder:text-muted-foreground/70 focus-visible:border-0 focus-visible:ring-0 sm:px-6 md:text-[15px] dark:bg-transparent disabled:bg-transparent disabled:opacity-100 dark:disabled:bg-transparent"
             />
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 px-4 py-3 sm:px-5">
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <FileSearch className="size-3.5 text-primary" />
-                <span className="hidden sm:inline">
-                  Paste it exactly as received — typos and all.
-                </span>
-                <span className="sm:hidden">Paste the raw message.</span>
-              </div>
-              <div className="flex items-center gap-3">
-                <span className="hidden text-[11px] text-muted-foreground md:inline">
-                  ⌘/Ctrl + Enter
-                </span>
-                <Button
-                  type="submit"
-                  size="lg"
-                  disabled={isLoading || value.trim().length === 0}
-                  className="h-11 min-w-[160px] px-4 text-[0.9rem]"
-                >
-                  {isLoading ? (
-                    <>
-                      <Loader2 className="size-4 animate-spin" />
-                      Auditing…
-                    </>
-                  ) : (
-                    <>
-                      Audit request
-                      <ArrowRight className="size-4" />
-                    </>
-                  )}
-                </Button>
-              </div>
+            <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border/70 px-4 py-3 sm:px-5">
+              <Button
+                type="submit"
+                size="lg"
+                disabled={isLoading || value.trim().length === 0}
+                className="h-11 min-w-[160px] px-4 text-[0.9rem]"
+              >
+                {isLoading ? (
+                  <>
+                    <Loader2 className="size-4 animate-spin" />
+                    Auditing…
+                  </>
+                ) : (
+                  <>
+                    Audit request
+                    <ArrowRight className="size-4" />
+                  </>
+                )}
+              </Button>
             </div>
           </div>
         </form>
