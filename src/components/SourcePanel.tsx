@@ -78,9 +78,6 @@ export function SourcePanel({
                 <h2 className="text-sm font-semibold tracking-tight">
                   Client request
                 </h2>
-                <p className="text-[11px] text-muted-foreground">
-                  The single source of truth for this audit.
-                </p>
               </div>
             </div>
 
@@ -179,8 +176,9 @@ export function SourcePanel({
               verified against.
             </p>
             <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-5 text-muted-foreground">
-              <BadgeCheck className="mt-0.5 size-3.5 shrink-0 text-primary" />
-              Nothing outside this text is treated as confirmed.
+              <PencilLine className="mt-0.5 size-3.5 shrink-0 text-primary" />
+              Edit the brief, checklist, or reply on the right. Changes stay in
+              this session.
             </p>
             <p className="mt-3 text-[10px] tabular-nums text-muted-foreground">
               {text.length.toLocaleString("en-US")} characters

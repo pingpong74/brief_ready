@@ -191,16 +191,14 @@ export function Workspace({
                 <LayoutGrid className="size-4" />
               </span>
               <div>
-                <h2
-                  id="scope-breakdown-heading"
-                  className="text-sm font-semibold tracking-tight"
-                >
-                  Scope breakdown
-                </h2>
-                <p className="mt-0.5 text-[11px] leading-5 text-muted-foreground">
-                  Confirmed, vague, and missing. Click any card to trace its
-                  quote.
-                </p>
+                <div className="flex h-8 items-center">
+                  <h2
+                    id="scope-breakdown-heading"
+                    className="text-sm font-semibold tracking-tight"
+                  >
+                    Scope breakdown
+                  </h2>
+                </div>
               </div>
             </div>
             <span className="rounded-full border border-border/80 bg-background/60 px-2.5 py-1 text-[10px] font-semibold tabular-nums text-muted-foreground">
@@ -226,13 +224,15 @@ export function Workspace({
               <PencilLine className="size-4" />
             </span>
             <div>
-              <h2
-                id="responses-heading"
-                className="text-sm font-semibold tracking-tight"
-              >
-                Your responses
-              </h2>
-              <p className="mt-0.5 text-[11px] leading-5 text-muted-foreground">
+              <div className="flex h-8 items-center">
+                <h2
+                  id="responses-heading"
+                  className="text-sm font-semibold tracking-tight"
+                >
+                  Your responses
+                </h2>
+              </div>
+              <p className="mt-1 text-[11px] leading-5 text-muted-foreground">
                 Draft the brief, track deliverables, and send the gap-closing
                 questions. Edits stay in this session.
               </p>
