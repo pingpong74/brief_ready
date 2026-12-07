@@ -11,7 +11,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs";
-import { PROJECT_DIMENSIONS } from "@/lib/dimensions";
+import { getAuditStats } from "@/lib/auditStats";
 import { buildReplyEmail, type ReplyTone } from "@/lib/format";
 import type {
   AuditItem,
@@ -71,14 +71,7 @@ export function Workspace({
     setReply(buildReplyEmail(questions, tone));
   }, [questions, tone, replyDirty]);
 
-  const resolvedDimensions = new Set(
-    audit.audit_items
-      .filter((item) => item.status === "confirmed")
-      .map((item) => item.dimension),
-  ).size;
-  const clarity = Math.round(
-    (resolvedDimensions / PROJECT_DIMENSIONS.length) * 100,
-  );
+  const stats = getAuditStats(audit.audit_items);
 
   function handleBriefChange(dimension: ProjectDimension, value: string) {
     setBrief((current) => ({ ...current, [dimension]: value }));
@@ -127,10 +120,10 @@ export function Workspace({
           <div className="rounded-2xl border border-border/70 bg-background/60 p-4">
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-                Scope clarity
+                Dimension coverage
               </span>
               <span className="text-lg font-semibold tabular-nums tracking-tight">
-                {clarity}%
+                {stats.dimensionCoverage}%
               </span>
             </div>
             <div
@@ -138,16 +131,19 @@ export function Workspace({
               role="progressbar"
               aria-valuemin={0}
               aria-valuemax={100}
-              aria-valuenow={clarity}
-              aria-label="Scope clarity"
+              aria-valuenow={stats.dimensionCoverage}
+              aria-label="Dimension coverage"
             >
               <div
                 className="h-full rounded-full bg-primary transition-[width] duration-500"
-                style={{ width: `${clarity}%` }}
+                style={{ width: `${stats.dimensionCoverage}%` }}
               />
             </div>
             <p className="mt-2 text-[11px] tabular-nums text-muted-foreground">
-              {resolvedDimensions} of {PROJECT_DIMENSIONS.length} dimensions
+              {stats.confirmedDimensions} of {stats.totalDimensions} dimensions
+              confirmed
+              <span className="mx-1.5 text-border">·</span>
+              {stats.confirmedFindings} of {stats.totalFindings} findings
               confirmed
             </p>
           </div>
@@ -191,14 +187,12 @@ export function Workspace({
                 <LayoutGrid className="size-4" />
               </span>
               <div>
-                <div className="flex h-8 items-center">
-                  <h2
-                    id="scope-breakdown-heading"
-                    className="text-sm font-semibold tracking-tight"
-                  >
-                    Scope breakdown
-                  </h2>
-                </div>
+                <h2
+                  id="scope-breakdown-heading"
+                  className="text-sm font-semibold tracking-tight"
+                >
+                  Scope breakdown
+                </h2>
               </div>
             </div>
             <span className="rounded-full border border-border/80 bg-background/60 px-2.5 py-1 text-[10px] font-semibold tabular-nums text-muted-foreground">
@@ -224,15 +218,13 @@ export function Workspace({
               <PencilLine className="size-4" />
             </span>
             <div>
-              <div className="flex h-8 items-center">
-                <h2
-                  id="responses-heading"
-                  className="text-sm font-semibold tracking-tight"
-                >
-                  Your responses
-                </h2>
-              </div>
-              <p className="mt-1 text-[11px] leading-5 text-muted-foreground">
+              <h2
+                id="responses-heading"
+                className="text-sm font-semibold tracking-tight"
+              >
+                Your responses
+              </h2>
+              <p className="mt-0.5 text-[11px] leading-5 text-muted-foreground">
                 Draft the brief, track deliverables, and send the gap-closing
                 questions. Edits stay in this session.
               </p>

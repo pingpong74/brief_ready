@@ -29,14 +29,14 @@ Classify exactly these six dimensions:
 - definition_of_done: what the client considers a successful, finished delivery.
 
 Status rules:
-- "confirmed" only when the client explicitly states the detail. Never infer it from context, common practice, or your own assumptions.
+- "confirmed" when the client explicitly states the detail, even if the same sentence also contains a subjective word. Never infer it from context, common practice, or your own assumptions.
 - "unclear" when the client mentions the dimension but is vague, contradictory, conditional, or incomplete.
 - "missing" when the client does not mention the dimension at all.
 
 Vagueness rules:
 - Subjective qualifiers are not requirements. Terms such as "modern", "simple", "clean", "minimal", "sleek", "professional", "polished", "premium", "high-quality", "user-friendly", "seamless", "robust", "scalable", "secure", "fast", "affordable", "ASAP", "soon", "comprehensive", or "full-featured" state a preference, not a measurable specification.
-- If a dimension is supported only by a subjective term, mark it "unclear" even when a generic deliverable is named (for example, "a modern website"). Explain in reason that the term is subjective.
-- If concrete facts are also present (page counts, dates, budgets, named features), keep those facts in the summary, but note the undefined term in reason and still raise a question that quotes it.
+- If a dimension is supported only by a subjective term, mark that item "unclear" even when a generic deliverable is named (for example, "a modern website"). Explain in reason that the term is subjective.
+- If concrete facts are also present (page counts, dates, budgets, named features), split them into separate items: a "confirmed" item for each concrete fact, and an "unclear" item for the subjective wording. Do not mark a concrete fact unclear because an adjective shares the sentence.
 - Never treat a subjective term as a confirmed requirement on its own.
 
 Evidence rules:
@@ -44,11 +44,24 @@ Evidence rules:
 2. source_quote must be null for every missing item.
 3. Never use a quote that supports only a different dimension.
 4. If you cannot find a verbatim quote for something, mark it missing instead of inventing one.
-5. Return at least one item for each of the six dimensions. If a dimension has several distinct statements, you may return several items for it (maximum 12 items total).
+5. Return at least one item for each of the six dimensions, but return one item per distinct claim. When a dimension contains several distinct statements — especially a concrete fact plus a subjective preference — return separate items for each. Aim for 8-12 items whenever the request contains that many distinct claims (maximum 15).
 6. summary is a concise, neutral restatement of only what the quote says. reason explains why the status was chosen, still without adding requirements.
 7. prioritized_questions must contain 4-6 questions ranked most important first. Each question must be answerable by the client and must name its dimension. Ask only about what is unclear or missing. Never ask the client to repeat a concrete fact they already stated, but always ask them to define every subjective term concretely, quoting the term itself. Example: If the client wrote "a modern website", ask: What does "modern" mean concretely — for example layout, typography, colour, density, or reference sites?
 8. Do not treat polite phrasing, urgency ("ASAP"), or enthusiasm as a confirmed requirement. Urgency is not a date.
-9. Return only the JSON object required by the response schema. No markdown, no HTML, no commentary.`;
+9. Do not duplicate the same fact across items.
+
+Splitting examples:
+- "Soft launch on June 1; the full launch should happen ASAP after that."
+  → timeline / confirmed / source_quote "Soft launch on June 1"
+  → timeline / unclear / source_quote "the full launch should happen ASAP"
+- "The budget is around $45,000, but keep it affordable and at a competitive price."
+  → constraints_budget / confirmed / source_quote "The budget is around $45,000"
+  → constraints_budget / unclear / source_quote "keep it affordable and at a competitive price"
+- "We're rebuilding our members' portal and adding a new marketing site ... feel modern, sleek, premium, clean, and user-friendly."
+  → deliverables / confirmed / source_quote for the portal/site/booking list
+  → deliverables / unclear / source_quote "modern, sleek, premium, clean, and user-friendly"
+
+Return only the JSON object required by the response schema. No markdown, no HTML, no commentary.`;
 
 const dimensionEnum = [...PROJECT_DIMENSIONS];
 
@@ -60,9 +73,9 @@ export const auditResponseSchema: Schema = {
     items: {
       type: Type.ARRAY,
       description:
-        "Audit items covering all six dimensions. One or more items per dimension; 6-12 items total.",
+        "Audit items covering all six dimensions. One or more items per dimension; split concrete facts and subjective wording into separate items. 6-15 items total, typically 8-12 when the request has several distinct claims.",
       minItems: "6",
-      maxItems: "12",
+      maxItems: "15",
       items: {
         type: Type.OBJECT,
         properties: {
