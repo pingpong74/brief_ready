@@ -119,7 +119,6 @@ live("live Gemini integration", () => {
         audit.checklist.filter((item) => item.confirmed).length,
       ).toBeGreaterThanOrEqual(2);
       expect(audit.prioritized_questions.length).toBeGreaterThanOrEqual(4);
-      expect(audit.prioritized_questions.length).toBeLessThanOrEqual(6);
     },
     90_000,
   );
@@ -135,7 +134,6 @@ live("live Gemini integration", () => {
       const audit = JSON.parse(state.body) as AuditResponse;
 
       expect(audit.prioritized_questions.length).toBeGreaterThanOrEqual(4);
-      expect(audit.prioritized_questions.length).toBeLessThanOrEqual(6);
 
       const asked = audit.prioritized_questions
         .map((question) => question.question)
@@ -207,7 +205,6 @@ live("live Gemini integration", () => {
       }
 
       expect(audit.prioritized_questions.length).toBeGreaterThanOrEqual(4);
-      expect(audit.prioritized_questions.length).toBeLessThanOrEqual(6);
 
       // Printed so a live run shows what the model actually returned.
       console.log(

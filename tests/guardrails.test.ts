@@ -393,7 +393,7 @@ describe("verifyAndAssemble", () => {
     );
   });
 
-  it("caps questions at six", () => {
+  it("keeps more than six questions and re-ranks them", () => {
     const eightQuestions = Array.from({ length: 8 }, (_, index) => ({
       rank: index + 1,
       question: `Question ${index + 1}?`,
@@ -405,9 +405,9 @@ describe("verifyAndAssemble", () => {
       prioritized_questions: eightQuestions,
     });
 
-    expect(result.prioritized_questions).toHaveLength(6);
+    expect(result.prioritized_questions).toHaveLength(8);
     expect(result.prioritized_questions.map((q) => q.rank)).toEqual([
-      1, 2, 3, 4, 5, 6,
+      1, 2, 3, 4, 5, 6, 7, 8,
     ]);
   });
 
@@ -561,7 +561,7 @@ describe("vagueness questions", () => {
     expect(
       questions.some((question) => question.includes('"affordable"')),
     ).toBe(true);
-    expect(result.prioritized_questions).toHaveLength(6);
+    expect(result.prioritized_questions).toHaveLength(7);
   });
 
   it("groups quality claims into one definition-of-done question", () => {
@@ -615,7 +615,7 @@ describe("vagueness questions", () => {
     ).toHaveLength(1);
   });
 
-  it("keeps the six-question cap while prioritising vague terms", () => {
+  it("prioritises vague terms without dropping questions", () => {
     const sixQuestions = Array.from({ length: 6 }, (_, index) => ({
       rank: index + 1,
       question: `Question ${index + 1}?`,
@@ -627,10 +627,10 @@ describe("vagueness questions", () => {
       prioritized_questions: sixQuestions,
     });
 
-    expect(result.prioritized_questions).toHaveLength(6);
+    expect(result.prioritized_questions).toHaveLength(7);
     expect(result.prioritized_questions[0]?.question).toContain('"modern"');
     expect(result.prioritized_questions.map((entry) => entry.rank)).toEqual([
-      1, 2, 3, 4, 5, 6,
+      1, 2, 3, 4, 5, 6, 7,
     ]);
   });
 

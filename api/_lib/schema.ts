@@ -46,7 +46,7 @@ Evidence rules:
 4. If you cannot find a verbatim quote for something, mark it missing instead of inventing one.
 5. Return at least one item for each of the six dimensions, but return one item per distinct claim. When a dimension contains several distinct statements — especially a concrete fact plus a subjective preference — return separate items for each. Aim for 8-12 items whenever the request contains that many distinct claims (maximum 15).
 6. summary is a concise, neutral restatement of only what the quote says. reason explains why the status was chosen, still without adding requirements.
-7. prioritized_questions must contain 4-6 questions ranked most important first. Each question must be answerable by the client and must name its dimension. Ask only about what is unclear or missing. Never ask the client to repeat a concrete fact they already stated, but always ask them to define every subjective term concretely, quoting the term itself. Example: If the client wrote "a modern website", ask: What does "modern" mean concretely — for example layout, typography, colour, density, or reference sites?
+7. prioritized_questions must contain at least 4 questions ranked most important first. Ask one question for every unclear or missing dimension and every undefined subjective term; there is no upper limit, so do not drop or merge unrelated questions. Each question must be answerable by the client and must name its dimension. Ask only about what is unclear or missing. Never ask the client to repeat a concrete fact they already stated, but always ask them to define every subjective term concretely, quoting the term itself. Example: If the client wrote "a modern website", ask: What does "modern" mean concretely — for example layout, typography, colour, density, or reference sites?
 8. Do not treat polite phrasing, urgency ("ASAP"), or enthusiasm as a confirmed requirement. Urgency is not a date.
 9. Do not duplicate the same fact across items.
 
@@ -119,9 +119,8 @@ export const auditResponseSchema: Schema = {
     prioritized_questions: {
       type: Type.ARRAY,
       description:
-        "4-6 clarification questions, most important first, tied to a dimension. Every subjective term must have a question that quotes it and asks for a concrete definition.",
+        "At least 4 clarification questions, most important first, tied to a dimension. Every subjective term must have a question that quotes it and asks for a concrete definition.",
       minItems: "4",
-      maxItems: "6",
       items: {
         type: Type.OBJECT,
         properties: {

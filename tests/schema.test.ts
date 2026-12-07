@@ -94,10 +94,10 @@ describe("auditResponseSchema", () => {
     expect(items?.maxItems).toBe("15");
   });
 
-  it("requires 4-6 ranked questions", () => {
+  it("requires at least four ranked questions and no upper cap", () => {
     const questions = auditResponseSchema.properties?.prioritized_questions;
     expect(questions?.minItems).toBe("4");
-    expect(questions?.maxItems).toBe("6");
+    expect(questions?.maxItems).toBeUndefined();
     expect(questions?.items?.required).toEqual([
       "rank",
       "question",

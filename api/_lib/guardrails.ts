@@ -560,18 +560,14 @@ function buildQuestions(
     if (seenQuestions.has(key)) continue;
     seenQuestions.add(key);
     existing.push(question);
-    if (existing.length === 6) break;
   }
 
   // Subjective terms ("modern", "simple", "ASAP", "affordable") outrank the
   // model's generic questions: they are the gaps most likely to cause rework.
-  const merged = [
-    ...buildVaguenessQuestions(sourceText, existing),
-    ...existing,
-  ].slice(0, 6);
+  const merged = [...buildVaguenessQuestions(sourceText, existing), ...existing];
 
-  // The contract promises 4–6 ranked questions. Fill deterministically when the
-  // result is too short, preferring dimensions that are not represented yet.
+  // The contract promises at least four ranked questions. Fill deterministically
+  // when the result is too short, preferring dimensions not represented yet.
   for (const dimension of PROJECT_DIMENSIONS) {
     if (merged.length >= 4) break;
     if (merged.some((question) => question.dimension === dimension)) continue;
