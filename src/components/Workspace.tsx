@@ -142,9 +142,6 @@ export function Workspace({
             <p className="mt-2 text-[11px] tabular-nums text-muted-foreground">
               {stats.confirmedDimensions} of {stats.totalDimensions} dimensions
               confirmed
-              <span className="mx-1.5 text-border">·</span>
-              {stats.confirmedFindings} of {stats.totalFindings} findings
-              confirmed
             </p>
           </div>
         </div>

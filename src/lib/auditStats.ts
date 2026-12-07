@@ -4,15 +4,13 @@ import { PROJECT_DIMENSIONS } from "./constants";
 export interface AuditStats {
   confirmedDimensions: number;
   totalDimensions: number;
-  confirmedFindings: number;
-  totalFindings: number;
   dimensionCoverage: number;
 }
 
 /**
  * A dimension counts as confirmed when at least one of its findings is backed by
- * a verified quote. Findings are counted separately so a dimension that is only
- * partly pinned down still shows how much evidence exists.
+ * a verified quote. The percentage is always confirmed dimensions divided by
+ * the six fixed project dimensions.
  */
 export function getAuditStats(items: AuditItem[]): AuditStats {
   const confirmedDimensions = new Set(
@@ -20,16 +18,11 @@ export function getAuditStats(items: AuditItem[]): AuditStats {
       .filter((item) => item.status === "confirmed")
       .map((item) => item.dimension),
   ).size;
-  const confirmedFindings = items.filter(
-    (item) => item.status === "confirmed",
-  ).length;
   const totalDimensions = PROJECT_DIMENSIONS.length;
 
   return {
     confirmedDimensions,
     totalDimensions,
-    confirmedFindings,
-    totalFindings: items.length,
     dimensionCoverage: Math.round(
       (confirmedDimensions / totalDimensions) * 100,
     ),

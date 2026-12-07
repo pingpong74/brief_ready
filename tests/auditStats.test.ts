@@ -21,7 +21,7 @@ function item(
 }
 
 describe("getAuditStats", () => {
-  it("counts dimensions separately from findings", () => {
+  it("counts each dimension once, no matter how many findings it has", () => {
     const stats = getAuditStats([
       item("deliverables", "confirmed", 1),
       item("deliverables", "unclear", 2),
@@ -35,8 +35,6 @@ describe("getAuditStats", () => {
 
     expect(stats.confirmedDimensions).toBe(2);
     expect(stats.totalDimensions).toBe(6);
-    expect(stats.confirmedFindings).toBe(3);
-    expect(stats.totalFindings).toBe(8);
     expect(stats.dimensionCoverage).toBe(33);
   });
 
@@ -56,16 +54,12 @@ describe("getAuditStats", () => {
 
     expect(stats.confirmedDimensions).toBe(6);
     expect(stats.dimensionCoverage).toBe(100);
-    expect(stats.confirmedFindings).toBe(6);
-    expect(stats.totalFindings).toBe(6);
   });
 
   it("does not divide by zero when the audit has no items", () => {
     const stats = getAuditStats([]);
 
     expect(stats.confirmedDimensions).toBe(0);
-    expect(stats.confirmedFindings).toBe(0);
-    expect(stats.totalFindings).toBe(0);
     expect(stats.dimensionCoverage).toBe(0);
   });
 });
