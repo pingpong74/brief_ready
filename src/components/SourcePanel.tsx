@@ -176,9 +176,8 @@ export function SourcePanel({
               verified against.
             </p>
             <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-5 text-muted-foreground">
-              <PencilLine className="mt-0.5 size-3.5 shrink-0 text-primary" />
-              Edit the brief, checklist, or reply on the right. Changes stay in
-              this session.
+              <BadgeCheck className="mt-0.5 size-3.5 shrink-0 text-primary" />
+              Nothing outside this text is treated as confirmed.
             </p>
             <p className="mt-3 text-[10px] tabular-nums text-muted-foreground">
               {text.length.toLocaleString("en-US")} characters

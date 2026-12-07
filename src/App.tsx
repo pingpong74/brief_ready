@@ -145,8 +145,7 @@ export default function App() {
             verified scope audits for people who quote work.
           </p>
           <p className="max-w-xl sm:text-right">
-            Stateless by design. Your text runs in memory for this request and
-            is sent to the Google Gemini API. Nothing is stored in a database.
+            Stateless by design.
           </p>
         </div>
       </footer>

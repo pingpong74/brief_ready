@@ -34,7 +34,7 @@ export function BriefFields({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="flex items-center gap-2 text-[11px] text-muted-foreground">
           <PencilLine className="size-3.5 text-primary" />
-          Every field is editable. Changes stay in this browser session.
+          Every field is editable.
         </p>
         <CopyButton
           value={briefToMarkdown(brief, checklist)}
