@@ -146,15 +146,8 @@ export interface RawAuditItem {
   reason?: string | null;
 }
 
-export interface RawPrioritizedQuestion {
-  rank?: number | string | null;
-  question?: string | null;
-  dimension?: string | null;
-}
-
 export interface RawAuditDraft {
   items?: RawAuditItem[] | null;
-  prioritized_questions?: RawPrioritizedQuestion[] | null;
 }
 
 export interface QuoteLocation {
@@ -350,47 +343,6 @@ function vagueQuestion(topic: VagueTopic, terms: string[]): string {
   }
 }
 
-interface VagueGroup {
-  dimension: ProjectDimension;
-  topic: VagueTopic;
-  terms: DetectedVagueTerm[];
-}
-
-function groupVagueTerms(terms: DetectedVagueTerm[]): VagueGroup[] {
-  const groups: VagueGroup[] = [];
-
-  for (const term of terms) {
-    const group = groups.find(
-      (candidate) =>
-        candidate.dimension === term.dimension &&
-        candidate.topic === term.topic,
-    );
-
-    if (group) {
-      if (!group.terms.some((entry) => entry.canonical === term.canonical)) {
-        group.terms.push(term);
-      }
-      continue;
-    }
-
-    groups.push({
-      dimension: term.dimension,
-      topic: term.topic,
-      terms: [term],
-    });
-  }
-
-  return groups;
-}
-
-function questionMentionsTerm(
-  question: string,
-  term: DetectedVagueTerm,
-): boolean {
-  const rule = VAGUE_RULE_BY_CANONICAL.get(term.canonical);
-  return rule ? rule.pattern.test(question) : false;
-}
-
 function reasonAlreadyFlagsTerm(
   reason: string,
   term: DetectedVagueTerm,
@@ -400,42 +352,6 @@ function reasonAlreadyFlagsTerm(
   return /subjectiv|vague|undefined|not (?:concretely )?defined|unclear|ambig/i.test(
     reason,
   );
-}
-
-/**
- * Guarantees a definition question for every subjective term the model did not
- * already ask about. One question covers all uncovered terms in a group.
- */
-function buildVaguenessQuestions(
-  sourceText: string,
-  existing: PrioritizedQuestion[],
-): PrioritizedQuestion[] {
-  const questions: PrioritizedQuestion[] = [];
-
-  for (const group of groupVagueTerms(findVagueTerms(sourceText))) {
-    const uncovered = group.terms.filter(
-      (term) =>
-        !existing.some((question) =>
-          questionMentionsTerm(question.question, term),
-        ) &&
-        !questions.some((question) =>
-          questionMentionsTerm(question.question, term),
-        ),
-    );
-
-    if (!uncovered.length) continue;
-
-    questions.push({
-      rank: questions.length + 1,
-      question: vagueQuestion(
-        group.topic,
-        uncovered.map((term) => term.text),
-      ),
-      dimension: group.dimension,
-    });
-  }
-
-  return questions;
 }
 
 /**
@@ -526,61 +442,50 @@ function buildChecklist(items: AuditItem[]): ChecklistItem[] {
   return checklist;
 }
 
-function buildQuestions(
-  sourceText: string,
-  rawQuestions: RawPrioritizedQuestion[] | null | undefined,
-): PrioritizedQuestion[] {
-  const candidates = Array.isArray(rawQuestions) ? rawQuestions : [];
-  const parsed: PrioritizedQuestion[] = [];
+function unclearQuestion(item: AuditItem): string {
+  const quote = item.source_quote?.trim() ?? "";
+  const terms = quote ? findVagueTerms(quote) : [];
 
-  for (const raw of candidates) {
-    if (!raw || typeof raw !== "object") continue;
-
-    const dimension = asText(raw.dimension).trim();
-    if (!isProjectDimension(dimension)) continue;
-
-    const question = asText(raw.question).trim();
-    if (!question) continue;
-
-    const rankValue =
-      typeof raw.rank === "number" ? raw.rank : Number(raw.rank);
-    parsed.push({
-      rank: Number.isFinite(rankValue) ? rankValue : parsed.length + 1,
-      question,
-      dimension,
-    });
+  if (terms.length > 0) {
+    const topics = new Set(terms.map((term) => term.topic));
+    if (topics.size === 1) {
+      return vagueQuestion(terms[0]!.topic, terms.map((term) => term.text));
+    }
+    return `You described ${DIMENSION_LABELS[
+      item.dimension
+    ].toLowerCase()} as ${formatQuotedTerms(
+      terms.map((term) => term.text),
+    )}. What do those terms mean concretely for this project?`;
   }
 
-  parsed.sort((a, b) => a.rank - b.rank);
-
-  const seenQuestions = new Set<string>();
-  const existing: PrioritizedQuestion[] = [];
-  for (const question of parsed) {
-    const key = question.question.toLowerCase();
-    if (seenQuestions.has(key)) continue;
-    seenQuestions.add(key);
-    existing.push(question);
+  if (quote) {
+    return `Your ${DIMENSION_LABELS[
+      item.dimension
+    ].toLowerCase()} is still vague: "${quote}". What exactly do you mean?`;
   }
 
-  // Subjective terms ("modern", "simple", "ASAP", "affordable") outrank the
-  // model's generic questions: they are the gaps most likely to cause rework.
-  const merged = [...buildVaguenessQuestions(sourceText, existing), ...existing];
+  return FALLBACK_QUESTIONS[item.dimension];
+}
 
-  // The contract promises at least four ranked questions. Fill deterministically
-  // when the result is too short, preferring dimensions not represented yet.
-  for (const dimension of PROJECT_DIMENSIONS) {
-    if (merged.length >= 4) break;
-    if (merged.some((question) => question.dimension === dimension)) continue;
-    merged.push({
-      rank: merged.length + 1,
-      question: FALLBACK_QUESTIONS[dimension],
-      dimension,
-    });
-  }
+/**
+ * One question per gap, and none for confirmed findings. Unclear items are
+ * asked first because they are the likeliest source of rework, then missing
+ * dimensions. The count is derived from the audit, so it is never padded or
+ * truncated.
+ */
+function buildQuestions(items: AuditItem[]): PrioritizedQuestion[] {
+  const ordered = [
+    ...items.filter((item) => item.status === "unclear"),
+    ...items.filter((item) => item.status === "missing"),
+  ];
 
-  return merged.map((question, index) => ({
-    ...question,
+  return ordered.map((item, index) => ({
     rank: index + 1,
+    dimension: item.dimension,
+    question:
+      item.status === "unclear"
+        ? unclearQuestion(item)
+        : FALLBACK_QUESTIONS[item.dimension],
   }));
 }
 
@@ -642,6 +547,6 @@ export function verifyAndAssemble(
     audit_items: auditItems,
     brief: buildBrief(auditItems),
     checklist: buildChecklist(auditItems),
-    prioritized_questions: buildQuestions(text, draft?.prioritized_questions),
+    prioritized_questions: buildQuestions(auditItems),
   };
 }

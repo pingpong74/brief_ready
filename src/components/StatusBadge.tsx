@@ -8,7 +8,6 @@ import type { AuditStatus } from "@/types/audit";
 
 interface StatusMeta {
   label: string;
-  description: string;
   icon: LucideIcon;
   badge: string;
   iconTone: string;
@@ -19,7 +18,6 @@ interface StatusMeta {
 export const STATUS_META: Record<AuditStatus, StatusMeta> = {
   confirmed: {
     label: "Confirmed",
-    description: "Backed by a verbatim quote.",
     icon: CheckCircle2,
     badge:
       "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300",
@@ -30,7 +28,6 @@ export const STATUS_META: Record<AuditStatus, StatusMeta> = {
   },
   unclear: {
     label: "Vague",
-    description: "Mentioned, but left undefined.",
     icon: AlertCircle,
     badge:
       "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300",
@@ -41,7 +38,6 @@ export const STATUS_META: Record<AuditStatus, StatusMeta> = {
   },
   missing: {
     label: "Missing",
-    description: "Not addressed in the request.",
     icon: CircleDashed,
     badge:
       "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300",

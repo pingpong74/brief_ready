@@ -181,8 +181,8 @@ export function Workspace({
           aria-labelledby="scope-breakdown-heading"
           className="min-w-0 rounded-3xl border border-border/80 bg-card/60 p-4 shadow-sm backdrop-blur sm:p-5"
         >
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex items-start gap-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
               <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                 <LayoutGrid className="size-4" />
               </span>
@@ -213,7 +213,7 @@ export function Workspace({
           aria-labelledby="responses-heading"
           className="min-w-0 rounded-3xl border border-border/80 bg-card/60 p-4 shadow-sm backdrop-blur sm:p-5"
         >
-          <div className="flex items-start gap-2.5">
+          <div className="flex items-center gap-2.5">
             <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <PencilLine className="size-4" />
             </span>
@@ -224,10 +224,6 @@ export function Workspace({
               >
                 Your responses
               </h2>
-              <p className="mt-0.5 text-[11px] leading-5 text-muted-foreground">
-                Draft the brief, track deliverables, and send the gap-closing
-                questions. Edits stay in this session.
-              </p>
             </div>
           </div>
 

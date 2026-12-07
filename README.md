@@ -21,10 +21,11 @@ from the client's own words, and anything unresolved is marked
 A deterministic **vagueness guardrail** sits in Stage 2. Subjective qualifiers
 such as "modern", "simple", "clean", "professional", "high-quality", "robust",
 "affordable", or "ASAP" are detected in the request. The audit item's reason
-flags the undefined wording, and a clarification question that quotes the term
-is guaranteed to appear in `prioritized_questions` — even if the model accepted
-the word as confirmed. Concrete facts in the same item (a page count, a date, a
-budget) stay confirmed; only the subjective part is called out.
+flags the undefined wording. Clarification questions are generated from the
+findings, not by the model: every `unclear` and `missing` finding gets exactly
+one question, and confirmed findings get none. Concrete facts in the same item
+(a page count, a date, a budget) stay confirmed; the subjective part becomes a
+separate `unclear` finding.
 
 The client request is wrapped in `<client_request>` delimiters and the system
 instruction treats its contents as untrusted data, so embedded instructions

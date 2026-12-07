@@ -46,6 +46,10 @@ async function postAudit(text: string): Promise<ResponseState> {
   return state;
 }
 
+function openFindingCount(audit: AuditResponse): number {
+  return audit.audit_items.filter((item) => item.status !== "confirmed").length;
+}
+
 /**
  * These tests make real Gemini calls. They are skipped unless the live config
  * sets RUN_LIVE_TESTS=1 and a GEMINI_API_KEY is present. Run them only with
@@ -118,7 +122,7 @@ live("live Gemini integration", () => {
       expect(
         audit.checklist.filter((item) => item.confirmed).length,
       ).toBeGreaterThanOrEqual(2);
-      expect(audit.prioritized_questions.length).toBeGreaterThanOrEqual(4);
+      expect(audit.prioritized_questions).toHaveLength(openFindingCount(audit));
     },
     90_000,
   );
@@ -133,7 +137,7 @@ live("live Gemini integration", () => {
       expect(state.statusCode).toBe(200);
       const audit = JSON.parse(state.body) as AuditResponse;
 
-      expect(audit.prioritized_questions.length).toBeGreaterThanOrEqual(4);
+      expect(audit.prioritized_questions).toHaveLength(openFindingCount(audit));
 
       const asked = audit.prioritized_questions
         .map((question) => question.question)
@@ -204,7 +208,7 @@ live("live Gemini integration", () => {
         }
       }
 
-      expect(audit.prioritized_questions.length).toBeGreaterThanOrEqual(4);
+      expect(audit.prioritized_questions).toHaveLength(openFindingCount(audit));
 
       // Printed so a live run shows what the model actually returned.
       console.log(

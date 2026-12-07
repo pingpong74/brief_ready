@@ -71,29 +71,5 @@ export function mockAuditDraft(text: string): RawAuditDraft {
         "The client has not defined what finished means.",
       ),
     ],
-    prioritized_questions: [
-      {
-        rank: 1,
-        question:
-          "What exactly should be delivered at the end of the project, and in which formats?",
-        dimension: "deliverables",
-      },
-      {
-        rank: 2,
-        question: "Which specific features are required for the first release?",
-        dimension: "features",
-      },
-      {
-        rank: 3,
-        question: "What is the target launch date or deadline for this project?",
-        dimension: "timeline",
-      },
-      {
-        rank: 4,
-        question:
-          "What budget range and technical constraints should the proposal respect?",
-        dimension: "constraints_budget",
-      },
-    ],
   };
 }

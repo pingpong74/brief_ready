@@ -83,28 +83,6 @@ const DRAFT: RawAuditDraft = {
       reason: "No date.",
     },
   ],
-  prioritized_questions: [
-    {
-      rank: 1,
-      question: "What should be delivered?",
-      dimension: "deliverables",
-    },
-    {
-      rank: 2,
-      question: "Which features are required?",
-      dimension: "features",
-    },
-    {
-      rank: 3,
-      question: "When is the deadline?",
-      dimension: "timeline",
-    },
-    {
-      rank: 4,
-      question: "What does done mean?",
-      dimension: "definition_of_done",
-    },
-  ],
 };
 
 const ORIGINAL_API_KEY = process.env.GEMINI_API_KEY;
@@ -219,7 +197,7 @@ describe("POST /api/audit", () => {
     expect(audit.brief.deliverables).toBe("Five-page website.");
     expect(audit.brief.timeline).toBe("To be confirmed");
     expect(audit.checklist.length).toBeGreaterThan(0);
-    expect(audit.prioritized_questions).toHaveLength(4);
+    expect(audit.prioritized_questions).toHaveLength(5);
   });
 
   it("reads a raw Node request stream when no parsed body exists", async () => {

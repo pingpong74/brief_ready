@@ -31,24 +31,19 @@ export function AuditBoard({
             aria-label={`${meta.label} dimensions`}
             className="flex min-w-0 flex-col rounded-2xl border border-border/70 bg-muted/30 p-2.5"
           >
-            <header className="flex items-start justify-between gap-2 px-1 pb-2.5">
-              <div className="flex min-w-0 flex-1 items-start gap-2">
+            <header className="flex items-center justify-between gap-2 px-1 pb-2.5">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
                 <span
                   className={cn(
-                    "mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg",
+                    "flex size-7 shrink-0 items-center justify-center rounded-lg",
                     meta.iconTone,
                   )}
                 >
                   <Icon className="size-3.5" />
                 </span>
-                <div className="min-w-0">
-                  <h3 className="truncate text-xs font-semibold tracking-tight">
-                    {meta.label}
-                  </h3>
-                  <p className="text-[10px] leading-4 text-muted-foreground">
-                    {meta.description}
-                  </p>
-                </div>
+                <h3 className="min-w-0 truncate text-xs font-semibold tracking-tight">
+                  {meta.label}
+                </h3>
               </div>
               <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-background px-1.5 text-[10px] font-semibold tabular-nums text-muted-foreground ring-1 ring-border/70">
                 {columnItems.length}

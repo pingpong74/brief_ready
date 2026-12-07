@@ -94,27 +94,23 @@ describe("auditResponseSchema", () => {
     expect(items?.maxItems).toBe("15");
   });
 
-  it("requires at least four ranked questions and no upper cap", () => {
-    const questions = auditResponseSchema.properties?.prioritized_questions;
-    expect(questions?.minItems).toBe("4");
-    expect(questions?.maxItems).toBeUndefined();
-    expect(questions?.items?.required).toEqual([
-      "rank",
-      "question",
-      "dimension",
-    ]);
+  it("does not ask the model for clarification questions", () => {
+    expect(
+      auditResponseSchema.properties?.prioritized_questions,
+    ).toBeUndefined();
+    expect(auditResponseSchema.required).toEqual(["items"]);
   });
 });
 
 describe("callGeminiForAudit", () => {
   it("calls the configured Gemini model with temperature 0, JSON mode and the schema", async () => {
     generateContent.mockResolvedValue({
-      text: JSON.stringify({ items: [], prioritized_questions: [] }),
+      text: JSON.stringify({ items: [] }),
     });
 
     const draft = await callGeminiForAudit("Build a website.", "secret-key");
 
-    expect(draft).toEqual({ items: [], prioritized_questions: [] });
+    expect(draft).toEqual({ items: [] });
     expect(constructorSpy).toHaveBeenCalledWith({
       apiKey: "secret-key",
       httpOptions: { timeout: 12_000 },
@@ -147,12 +143,12 @@ describe("callGeminiForAudit", () => {
     generateContent
       .mockRejectedValueOnce(busy)
       .mockResolvedValueOnce({
-        text: JSON.stringify({ items: [], prioritized_questions: [] }),
+        text: JSON.stringify({ items: [] }),
       });
 
     const draft = await callGeminiForAudit("Build a website.", "key");
 
-    expect(draft).toEqual({ items: [], prioritized_questions: [] });
+    expect(draft).toEqual({ items: [] });
     expect(generateContent).toHaveBeenCalledTimes(2);
   });
 
