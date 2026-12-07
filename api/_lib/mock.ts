@@ -1,5 +1,5 @@
 import type { ProjectDimension } from "../../src/types/audit";
-import type { RawAuditDraft, RawAuditItem } from "./guardrails";
+import type { RawAuditDraft, RawAuditItem } from "./guardrails.js";
 
 /**
  * Local-only deterministic stand-in for Gemini, enabled with MOCK_GEMINI=1.

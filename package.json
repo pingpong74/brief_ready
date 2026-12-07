@@ -3,6 +3,9 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
   "description": "BriefReady — turn vague client requests into verified, non-invented project briefs.",
   "scripts": {
     "dev": "vite --port 3000 --strictPort",

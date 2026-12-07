@@ -1,16 +1,16 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { MAX_INPUT_LENGTH } from "../src/lib/constants";
 import type { AuditErrorResponse } from "../src/types/audit";
 import {
   auditCacheKey,
   readAuditCache,
   writeAuditCache,
-} from "./_lib/cache";
-import { UpstreamQuotaError, upstreamErrorDetails } from "./_lib/errors";
-import { normalizeInput, verifyAndAssemble } from "./_lib/guardrails";
-import { isMockEnabled, mockAuditDraft } from "./_lib/mock";
-import { checkRateLimit, getClientKey } from "./_lib/rateLimit";
-import { AUDIT_MODEL, callGeminiForAudit } from "./_lib/schema";
+} from "./_lib/cache.js";
+import { MAX_INPUT_LENGTH } from "./_lib/constants.js";
+import { UpstreamQuotaError, upstreamErrorDetails } from "./_lib/errors.js";
+import { normalizeInput, verifyAndAssemble } from "./_lib/guardrails.js";
+import { isMockEnabled, mockAuditDraft } from "./_lib/mock.js";
+import { checkRateLimit, getClientKey } from "./_lib/rateLimit.js";
+import { AUDIT_MODEL, callGeminiForAudit } from "./_lib/schema.js";
 
 export { MAX_INPUT_LENGTH };
 

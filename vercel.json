@@ -3,7 +3,8 @@
   "functions": {
     "api/audit.ts": {
       "maxDuration": 30,
-      "memory": 512
+      "memory": 512,
+      "includeFiles": "node_modules/@google/genai/**"
     }
   },
   "rewrites": [

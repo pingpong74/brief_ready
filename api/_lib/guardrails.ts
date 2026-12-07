@@ -8,7 +8,7 @@ import type {
   ProjectDimension,
 } from "../../src/types/audit";
 
-import { DIMENSION_LABELS, PROJECT_DIMENSIONS } from "../../src/lib/constants";
+import { DIMENSION_LABELS, PROJECT_DIMENSIONS } from "./constants.js";
 
 /**
  * The six dimensions the audit must always cover. Every response is guaranteed

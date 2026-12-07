@@ -1,8 +1,8 @@
 import { GoogleGenAI, ThinkingLevel, Type } from "@google/genai";
 import type { Schema } from "@google/genai";
-import { UpstreamQuotaError, isQuotaError } from "./errors";
-import { PROJECT_DIMENSIONS } from "./guardrails";
-import type { RawAuditDraft } from "./guardrails";
+import { UpstreamQuotaError, isQuotaError } from "./errors.js";
+import { PROJECT_DIMENSIONS } from "./guardrails.js";
+import type { RawAuditDraft } from "./guardrails.js";
 
 const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 export const AUDIT_MODEL =
